@@ -232,6 +232,87 @@ export interface LayerState {
   selectedPaneId: string
 }
 
+export type ElementKind = 'frame' | 'layer'
+export type ElementDisplay = 'block' | 'flex' | 'grid'
+export type ElementPosition = 'static' | 'relative' | 'absolute'
+export type ElementOverflow = 'visible' | 'hidden'
+export type ElementFlexDirection = 'row' | 'column'
+export type ElementFlexWrap = 'nowrap' | 'wrap'
+export type ElementJustify =
+  'flex-start' | 'center' | 'flex-end' | 'space-between' | 'space-around' | 'space-evenly'
+export type ElementAlign = 'stretch' | 'flex-start' | 'center' | 'flex-end'
+export type ElementTextAlign = 'left' | 'center' | 'right'
+export type ElementFont = 'sans' | 'mono' | 'display'
+
+/** Contenido textual de una capa. */
+export interface ElementText {
+  value: string
+  fontSize: number
+  color: string
+  fontWeight: number
+  align: ElementTextAlign
+  lineHeight: number
+  font: ElementFont
+}
+
+/** Propiedades CSS editables desde la UI. */
+export interface ElementStyle {
+  display: ElementDisplay
+  flexDirection: ElementFlexDirection
+  flexWrap: ElementFlexWrap
+  justifyContent: ElementJustify
+  alignItems: ElementAlign
+  gap: number
+  gridColumns: number
+  gridRows: number
+  position: ElementPosition
+  top: number | null
+  right: number | null
+  bottom: number | null
+  left: number | null
+  width: number | null
+  height: number | null
+  minWidth: number
+  minHeight: number
+  margin: number
+  padding: number
+  zIndex: number
+  overflow: ElementOverflow
+  borderRadius: number
+}
+
+/**
+ * Un frame o una capa. Ambos comparten la misma estructura porque en la UI
+ * todo se comporta como un div con contenido, estilo y posibles hijos.
+ */
+export interface CanvasElement {
+  id: string
+  name: string
+  kind: ElementKind
+  visible: boolean
+  opacity: number
+  source: LayerSource | null
+  backgroundOpacity: number
+  text: ElementText | null
+  effect: TerminalEffect | null
+  style: ElementStyle
+  children: CanvasElement[]
+}
+
+export interface ElementDocument {
+  id: string
+  name: string
+  kind: ElementKind
+  visible: boolean
+  opacity: number
+  source: LayerSourceDocument | null
+  backgroundOpacity: number
+  text: ElementText | null
+  effect: TerminalEffect | null
+  style: ElementStyle
+  children: ElementDocument[]
+}
+
 export interface ProjectCanvas {
   width: number
   height: number
@@ -271,11 +352,11 @@ export interface LayerDocument {
 }
 
 export interface ProjectDocument {
-  schemaVersion: 1
+  schemaVersion: 3
   type: ProjectType
   name: string
   canvas: ProjectCanvas
-  layers: LayerDocument[]
+  frame: ElementDocument
 }
 
 export interface ProjectRecord {

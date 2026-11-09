@@ -1,11 +1,12 @@
 # lib/persistence
 
-Persistencia local.
+Persistencia local del editor.
 
-- `db.ts`: esquema y conexión IndexedDB.
+- `db.ts`: esquema IndexedDB v2; los proyectos/versiones antiguos se descartan.
 - `projects.ts`: CRUD de proyectos, versiones y configuración.
-- `serialize.ts`: documento JSON e hidratación.
-- `history.ts`: undo/redo con transacciones por gesto.
-- Tests: `projects.test.ts`, `serialize.test.ts`, `history.test.ts`, `persistence.integration.test.ts`.
+- `serialize.ts`: documento `schemaVersion: 3` con un frame y capas anidadas.
+- `history.ts`: undo/redo agrupado por transacciones.
 
-Los tests usan `fake-indexeddb` y `jsdom`; no necesitan navegador.
+La fuente de imagen se guarda como data URL. Los fondos se regeneran desde su configuración.
+
+Los tests de persistencia actuales corresponden al modelo anterior; están pendientes de actualizar.

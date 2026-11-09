@@ -27,6 +27,7 @@ import {
   palettesForEffect,
 } from '@/lib/ascii/presets'
 import { EFFECT_DEFINITIONS } from '@/lib/effects/registry'
+import { findElement } from '@/lib/elements'
 import type {
   BrickParams,
   BrickShape,
@@ -43,32 +44,23 @@ import type {
 
 export function EffectInspector() {
   const { t } = useI18n()
-  const layer = useEditorStore((state) =>
-    state.layers.find((item) => item.id === state.selectedLayerId),
-  )
-  const selectedPaneId = useEditorStore((state) => state.selectedPaneId)
+  const frame = useEditorStore((state) => state.frame)
+  const selectedElementId = useEditorStore((state) => state.selectedElementId)
   const updateEffect = useEditorStore((state) => state.updateEffect)
-  const setPaneFilter = useEditorStore((state) => state.setPaneFilter)
+  const setElementFilter = useEditorStore((state) => state.setElementFilter)
   const setEffectSeed = useEditorStore((state) => state.setEffectSeed)
-  const setPaneOpacity = useEditorStore((state) => state.setPaneOpacity)
-  const applyPresetToPane = useEditorStore((state) => state.applyPresetToPane)
-  const resetPaneSettings = useEditorStore((state) => state.resetPaneSettings)
-  const clearPane = useEditorStore((state) => state.clearPane)
+  const setElementOpacity = useEditorStore((state) => state.setElementOpacity)
+  const applyPresetToElement = useEditorStore((state) => state.applyPresetToElement)
+  const resetElementSettings = useEditorStore((state) => state.resetElementSettings)
+  const clearElementEffect = useEditorStore((state) => state.clearElementEffect)
   const [seedValue, setSeedValue] = useState('')
   const [seedFocused, setSeedFocused] = useState(false)
+  const element = findElement(frame, selectedElementId) ?? frame
 
-  const visiblePanes = layer ? layer.panes.slice(0, layer.layout.count) : []
-  const shapeMode = layer?.layout.shapeMode ?? 'independent'
-  const sharedShapeEffect =
-    layer?.layout.orientation === 'shape' && shapeMode !== 'independent'
-  const selectedPaneIndex = visiblePanes.findIndex((item) => item.id === selectedPaneId)
-  const paneIndex = sharedShapeEffect ? 0 : selectedPaneIndex
-  const pane = paneIndex >= 0 ? visiblePanes[paneIndex] : null
-
-  if (!pane) {
+  if (!element) {
     return (
       <div
-        data-testid="inspector-no-pane"
+        data-testid="inspector-no-element"
         className="rounded border border-dashed border-[#2b322d] p-4 text-center text-xs text-[#8d978f]"
       >
         {t('noPaneSelected')}
@@ -76,21 +68,11 @@ export function EffectInspector() {
     )
   }
 
-  const effect = pane.effect
-  const panelLabel = sharedShapeEffect
-    ? t('singleEffect')
-    : `${t('panel')} ${paneIndex + 1}`
+  const effect = element.effect
+  const panelLabel = element.name
   const filterName = effect
     ? t(EFFECT_DEFINITIONS[effect.filter].labelKey as MessageKey)
     : t('emptyPanel')
-  const sharedHint = sharedShapeEffect ? (
-    <div
-      data-testid="shape-shared-hint"
-      className="rounded border border-[#c8ff4d]/25 bg-[#c8ff4d]/5 p-2 text-[10px] leading-relaxed text-[#b7c0b7]"
-    >
-      {t('shapeSharedEffectHint')}
-    </div>
-  ) : null
   const filterSelect = (
     <label className="block">
       <span className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#7f8a81]">
@@ -100,7 +82,7 @@ export function EffectInspector() {
         data-testid="filter-type-select"
         value={effect?.filter ?? 'none'}
         onChange={(event) =>
-          setPaneFilter(pane.id, event.target.value as EffectId | 'none')
+          setElementFilter(element.id, event.target.value as EffectId | 'none')
         }
         className="term-input w-full"
       >
@@ -114,9 +96,6 @@ export function EffectInspector() {
         <option value="glass">{t('effectGlass')}</option>
         <option value="thermal">{t('effectThermal')}</option>
         <option value="crt">{t('effectCrt')}</option>
-        {layer?.layout.orientation === 'shape' && !sharedShapeEffect && (
-          <option value="mask">{t('filterMask')}</option>
-        )}
       </select>
     </label>
   )
@@ -144,19 +123,18 @@ export function EffectInspector() {
     </div>
   )
 
-  // La opacidad del panel va siempre primero, antes que el efecto.
   const opacityControl = (
     <div className="rounded border border-[#252b27] bg-[#0c100e] p-3">
       <NumberField
         label={t('opacity')}
         testId="opacity-slider"
-        value={pane.opacity ?? 1}
+        value={element.opacity}
         min={0}
         max={1}
         step={0.01}
         defaultValue={1}
         format="percent"
-        onChange={(opacity) => setPaneOpacity(pane.id, opacity)}
+        onChange={(opacity) => setElementOpacity(element.id, opacity)}
       />
     </div>
   )
@@ -170,7 +148,6 @@ export function EffectInspector() {
       >
         {header}
         {filterSelect}
-        {sharedHint}
         <div
           data-testid="inspector-empty"
           className="rounded border border-dashed border-[#353d37] bg-[#0c100e] p-4 text-center"
@@ -187,39 +164,7 @@ export function EffectInspector() {
     )
   }
 
-  if (effect.filter === 'mask') {
-    return (
-      <div
-        data-testid="effect-inspector"
-        data-state="mask"
-        className="flex flex-col gap-5"
-      >
-        {header}
-        {filterSelect}
-        {opacityControl}
-        {sharedHint}
-        <div
-          data-testid="mask-hint"
-          className="rounded border border-[#c8ff4d]/25 bg-[#c8ff4d]/5 p-3 text-[11px] leading-relaxed text-[#b7c0b7]"
-        >
-          {t('maskHint')}
-        </div>
-        <Section title={t('panel')}>
-          <button
-            type="button"
-            data-testid="clear-panel"
-            onClick={() => clearPane(pane.id)}
-            className="term-secondary-button text-[#e18b8b] hover:border-[#e18b8b]/50 hover:text-[#ffc0c0]"
-          >
-            <Eraser size={13} />
-            {t('clearPanel')}
-          </button>
-        </Section>
-      </div>
-    )
-  }
-
-  const patch = (value: Partial<TerminalEffect>) => updateEffect(pane.id, value)
+  const patch = (value: Partial<TerminalEffect>) => updateEffect(element.id, value)
   const sortParams: PixelSortParams = {
     ...DEFAULT_PIXEL_SORT_PARAMS,
     ...(effect.params as Partial<PixelSortParams>),
@@ -297,7 +242,11 @@ export function EffectInspector() {
       {header}
       {filterSelect}
       {opacityControl}
-      {sharedHint}
+      {!element.source && (
+        <p className="text-[10px] leading-relaxed text-[#7f8a81]">
+          {t('effectNeedsSource')}
+        </p>
+      )}
 
       {hasPalettes && (
         <Section
@@ -307,7 +256,7 @@ export function EffectInspector() {
               label={t('presets')}
               testId="reset-palette"
               onClick={() =>
-                defaultPalette && applyPresetToPane(pane.id, defaultPalette.id)
+                defaultPalette && applyPresetToElement(element.id, defaultPalette.id)
               }
               disabled={paletteIsDefault}
             />
@@ -316,7 +265,7 @@ export function EffectInspector() {
           <PresetGrid
             palettes={palettes}
             activePreset={effect.preset}
-            onSelect={(presetId) => applyPresetToPane(pane.id, presetId)}
+            onSelect={(presetId) => applyPresetToElement(element.id, presetId)}
           />
         </Section>
       )}
@@ -962,7 +911,7 @@ export function EffectInspector() {
           <button
             type="button"
             data-testid="randomize-seed"
-            onClick={() => setEffectSeed(pane.id)}
+            onClick={() => setEffectSeed(element.id)}
             className="term-icon-button"
             title={t('randomize')}
           >
@@ -975,7 +924,7 @@ export function EffectInspector() {
         <button
           type="button"
           data-testid="reset-effect-defaults"
-          onClick={() => resetPaneSettings(pane.id)}
+          onClick={() => resetElementSettings(element.id)}
           className="term-secondary-button"
         >
           <RotateCcw size={13} />
@@ -984,7 +933,7 @@ export function EffectInspector() {
         <button
           type="button"
           data-testid="clear-panel"
-          onClick={() => clearPane(pane.id)}
+          onClick={() => clearElementEffect(element.id)}
           className="term-secondary-button text-[#e18b8b] hover:border-[#e18b8b]/50 hover:text-[#ffc0c0]"
         >
           <Eraser size={13} />

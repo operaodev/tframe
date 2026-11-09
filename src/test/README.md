@@ -1,12 +1,12 @@
 # test
 
-Tests de TFrame.
+Tests del proyecto.
 
-- Unitarios/integración: Vitest en `src/**/*.test.ts`.
-- E2E: Playwright en `src/test/*.spec.ts`.
-- `setup.ts`: `fake-indexeddb` para tests de persistencia.
-- `factories/`: documentos de proyecto para tests.
+- Unitarios/integración: Vitest.
+- E2E: Playwright.
+- `setup.ts`: `fake-indexeddb`.
+- `factories/`: documentos de proyecto.
 - `fixtures/`: imágenes y SVG de prueba.
 - `pom/`: Page Object Model de Playwright.
 
-La persistencia se prueba con Vitest + `fake-indexeddb`; no requiere UI.
+**Estado actual:** los tests y fixtures corresponden al modelo anterior de capas/paneles. La rama `frame-layer` se valida manualmente y los tests están pendientes de reescribir para frames/capas CSS.

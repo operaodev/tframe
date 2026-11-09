@@ -1,8 +1,16 @@
 # state
 
-Estado global con Zustand.
+Estado global del editor con Zustand.
 
-- `editorStore.ts`: estado del proyecto y acciones.
-- `editor/helpers.ts`: factorías y helpers puros (capas, paneles, máscaras).
+- `editorStore.ts`: frame raíz, capas, selección, canvas y acciones.
 
-El store es deliberadamente centralizado: concentra la orquestación y delega los cálculos en `lib`.
+## Acciones principales
+
+- `addElement`: crea una capa (imagen, fondo, texto o vacía).
+- `updateElementStyle`: aplica propiedades CSS.
+- `distributeChildren`: reparte las hijas en flex/grid.
+- `duplicateElement`, `removeElement`, `moveElement`.
+- `loadImage`, `setBackground`, `clearElementSource`.
+- `updateEffect`, `setElementFilter`, `applyPresetToElement`.
+
+El store es centralizado; la lógica de árbol y defaults vive en `lib/elements.ts`.

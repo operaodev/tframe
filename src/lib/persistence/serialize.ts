@@ -1,10 +1,10 @@
 /** Serialización e hidratación de proyectos con imágenes embebidas. */
 import { createBackgroundImage } from '@/lib/background'
-import { ensureShapeMaskImage } from '@/lib/layout/maskShape'
 import type {
-  LayerDocument,
+  CanvasElement,
+  ElementDocument,
   LayerSource,
-  LayerState,
+  LayerSourceDocument,
   ProjectCanvas,
   ProjectDocument,
 } from '@/lib/types'
@@ -21,8 +21,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 async function urlToDataUrl(url: string): Promise<string> {
   if (url.startsWith('data:')) return url
   const response = await fetch(url)
-  const blob = await response.blob()
-  return blobToDataUrl(blob)
+  return blobToDataUrl(await response.blob())
 }
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
@@ -33,146 +32,128 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
   return image
 }
 
-export async function serializeProject(
-  name: string,
-  canvas: ProjectCanvas,
-  layers: LayerState[],
-): Promise<ProjectDocument> {
-  const docs: LayerDocument[] = []
-  for (const layer of layers) {
-    let source = null
-    if (layer.source) {
-      source = {
-        kind: layer.source.kind,
-        dataUrl: await urlToDataUrl(layer.source.url),
-        name: layer.source.name,
-        width: layer.source.width,
-        height: layer.source.height,
-        background: layer.source.background
-          ? { ...layer.source.background, stops: [...layer.source.background.stops] }
-          : null,
-      }
+async function serializeElement(element: CanvasElement): Promise<ElementDocument> {
+  let source: LayerSourceDocument | null = null
+  if (element.source) {
+    source = {
+      kind: element.source.kind,
+      dataUrl: await urlToDataUrl(element.source.url),
+      name: element.source.name,
+      width: element.source.width,
+      height: element.source.height,
+      background: element.source.background
+        ? {
+            ...element.source.background,
+            stops: [...element.source.background.stops],
+          }
+        : null,
     }
-    docs.push({
-      id: layer.id,
-      name: layer.name,
-      visible: layer.visible,
-      opacity: layer.opacity,
-      x: layer.x,
-      y: layer.y,
-      width: layer.width,
-      height: layer.height,
-      widthUnit: layer.widthUnit ?? 'px',
-      heightUnit: layer.heightUnit ?? 'px',
-      source,
-      backgroundOpacity: layer.backgroundOpacity ?? 1,
-      lockAspect: layer.lockAspect ?? false,
-      layout: {
-        ...layer.layout,
-        cuts: [...layer.layout.cuts],
-        shapeRect: layer.layout.shapeRect ? { ...layer.layout.shapeRect } : undefined,
-        customMask: layer.layout.customMask ? { ...layer.layout.customMask } : undefined,
-      },
-      panes: layer.panes.map((pane) => ({
-        ...pane,
-        effect: pane.effect
-          ? { ...pane.effect, params: { ...pane.effect.params } }
-          : null,
-      })),
-      selectedPaneId: layer.selectedPaneId,
-    })
   }
 
   return {
-    schemaVersion: 1,
-    type: 'LAB',
-    name,
-    canvas: { ...canvas },
-    layers: docs,
+    id: element.id,
+    name: element.name,
+    kind: element.kind,
+    visible: element.visible,
+    opacity: element.opacity,
+    source,
+    backgroundOpacity: element.backgroundOpacity,
+    text: element.text ? { ...element.text } : null,
+    effect: element.effect
+      ? { ...element.effect, params: { ...element.effect.params } }
+      : null,
+    style: { ...element.style },
+    children: await Promise.all(element.children.map(serializeElement)),
   }
 }
 
-async function hydrateSource(
-  source: LayerDocument['source'],
-): Promise<LayerSource | null> {
-  if (!source) return null
-  if (source.kind === 'background' && source.background) {
-    const generated = await createBackgroundImage(source.background)
-    return {
-      kind: 'background',
-      image: generated.image,
-      url: generated.url,
-      name: null,
-      width: generated.image.naturalWidth,
-      height: generated.image.naturalHeight,
-      background: source.background,
+async function hydrateElement(element: ElementDocument): Promise<CanvasElement> {
+  let source: LayerSource | null = null
+  if (element.source) {
+    if (element.source.kind === 'background' && element.source.background) {
+      const generated = await createBackgroundImage(element.source.background)
+      source = {
+        kind: 'background',
+        image: generated.image,
+        url: generated.url,
+        name: null,
+        width: generated.image.naturalWidth,
+        height: generated.image.naturalHeight,
+        background: element.source.background,
+      }
+    } else {
+      const image = await loadImage(element.source.dataUrl)
+      source = {
+        kind: 'image',
+        image,
+        url: element.source.dataUrl,
+        name: element.source.name,
+        width: element.source.width,
+        height: element.source.height,
+        background: null,
+      }
     }
   }
-  const image = await loadImage(source.dataUrl)
+
   return {
-    kind: 'image',
-    image,
-    url: source.dataUrl,
-    name: source.name,
-    width: source.width,
-    height: source.height,
-    background: null,
+    id: element.id,
+    name: element.name,
+    kind: element.kind,
+    visible: element.visible,
+    opacity: element.opacity,
+    source,
+    backgroundOpacity: element.backgroundOpacity ?? 1,
+    text: element.text ? { ...element.text } : null,
+    effect: element.effect
+      ? { ...element.effect, params: { ...element.effect.params } }
+      : null,
+    style: { ...element.style },
+    children: await Promise.all(element.children.map(hydrateElement)),
+  }
+}
+
+export async function serializeProject(
+  name: string,
+  canvas: ProjectCanvas,
+  frame: CanvasElement,
+): Promise<ProjectDocument> {
+  return {
+    schemaVersion: 3,
+    type: 'LAB',
+    name,
+    canvas: { ...canvas },
+    frame: await serializeElement(frame),
   }
 }
 
 export async function hydrateProject(
   doc: ProjectDocument,
-): Promise<{ canvas: ProjectCanvas; layers: LayerState[] }> {
-  const layers: LayerState[] = []
-  for (const layer of doc.layers) {
-    if (layer.layout.customMask) {
-      await ensureShapeMaskImage(layer.layout.customMask.dataUrl).catch(() => undefined)
-    }
-    layers.push({
-      ...layer,
-      widthUnit: layer.widthUnit ?? 'px',
-      heightUnit: layer.heightUnit ?? 'px',
-      backgroundOpacity: layer.backgroundOpacity ?? 1,
-      lockAspect: layer.lockAspect ?? false,
-      layout: {
-        ...layer.layout,
-        cuts: [...layer.layout.cuts],
-        shapeRect: layer.layout.shapeRect ? { ...layer.layout.shapeRect } : undefined,
-        customMask: layer.layout.customMask ? { ...layer.layout.customMask } : undefined,
-      },
-      panes: layer.panes.map((pane) => ({
-        ...pane,
-        effect: pane.effect
-          ? { ...pane.effect, params: { ...pane.effect.params } }
-          : null,
-      })),
-      source: await hydrateSource(layer.source),
-    })
+): Promise<{ canvas: ProjectCanvas; frame: CanvasElement }> {
+  return {
+    canvas: { ...doc.canvas },
+    frame: await hydrateElement(doc.frame),
   }
-  return { canvas: { ...doc.canvas }, layers }
 }
 
+/** Clona el estado vivo para el historial sin compartir objetos anidados. */
 export function cloneProjectState(
   canvas: ProjectCanvas,
-  layers: LayerState[],
-): { canvas: ProjectCanvas; layers: LayerState[] } {
+  frame: CanvasElement,
+): { canvas: ProjectCanvas; frame: CanvasElement } {
   return {
     canvas: { ...canvas },
-    layers: layers.map((layer) => ({
-      ...layer,
-      layout: {
-        ...layer.layout,
-        cuts: [...layer.layout.cuts],
-        shapeRect: layer.layout.shapeRect ? { ...layer.layout.shapeRect } : undefined,
-        customMask: layer.layout.customMask ? { ...layer.layout.customMask } : undefined,
-      },
-      panes: layer.panes.map((pane) => ({
-        ...pane,
-        effect: pane.effect
-          ? { ...pane.effect, params: { ...pane.effect.params } }
-          : null,
-      })),
-      source: layer.source,
-    })),
+    frame: cloneElement(frame),
+  }
+}
+
+function cloneElement(element: CanvasElement): CanvasElement {
+  return {
+    ...element,
+    style: { ...element.style },
+    text: element.text ? { ...element.text } : null,
+    effect: element.effect
+      ? { ...element.effect, params: { ...element.effect.params } }
+      : null,
+    children: element.children.map(cloneElement),
   }
 }

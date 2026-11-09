@@ -1,11 +1,12 @@
 /** Historial de cambios con agrupación por gestos y transacciones. */
 import { cloneProjectState } from '@/lib/persistence/serialize'
 import { useEditorStore } from '@/state/editorStore'
-import type { LayerState, ProjectCanvas } from '@/lib/types'
+import { findElement } from '@/lib/elements'
+import type { CanvasElement, ProjectCanvas } from '@/lib/types'
 
 interface Snapshot {
   canvas: ProjectCanvas
-  layers: LayerState[]
+  frame: CanvasElement
 }
 
 const MAX_HISTORY = 80
@@ -21,7 +22,7 @@ let initialized = false
 
 function snapshot(): Snapshot {
   const state = useEditorStore.getState()
-  return cloneProjectState(state.canvas, state.layers)
+  return cloneProjectState(state.canvas, state.frame)
 }
 
 function updateFlags(): void {
@@ -71,7 +72,7 @@ export function initHistory(): void {
 
   useEditorStore.subscribe((state, previous) => {
     if (applying) return
-    if (state.layers === previous.layers && state.canvas === previous.canvas) {
+    if (state.frame === previous.frame && state.canvas === previous.canvas) {
       return
     }
     if (transactionActive) {
@@ -157,16 +158,11 @@ export function undo(): void {
   future.push(current)
   applying = true
   const state = useEditorStore.getState()
-  const layer =
-    previous.layers.find((item) => item.id === state.selectedLayerId) ??
-    previous.layers[0]
-  const pane =
-    layer.panes.find((item) => item.id === state.selectedPaneId) ?? layer.panes[0]
+  const element = findElement(previous.frame, state.selectedElementId) ?? previous.frame
   useEditorStore.setState({
     canvas: previous.canvas,
-    layers: previous.layers,
-    selectedLayerId: layer.id,
-    selectedPaneId: pane.id,
+    frame: previous.frame,
+    selectedElementId: element.id,
   })
   applying = false
   baseline = snapshot()
@@ -182,15 +178,11 @@ export function redo(): void {
   past.push(current)
   applying = true
   const state = useEditorStore.getState()
-  const layer =
-    next.layers.find((item) => item.id === state.selectedLayerId) ?? next.layers[0]
-  const pane =
-    layer.panes.find((item) => item.id === state.selectedPaneId) ?? layer.panes[0]
+  const element = findElement(next.frame, state.selectedElementId) ?? next.frame
   useEditorStore.setState({
     canvas: next.canvas,
-    layers: next.layers,
-    selectedLayerId: layer.id,
-    selectedPaneId: pane.id,
+    frame: next.frame,
+    selectedElementId: element.id,
   })
   applying = false
   baseline = snapshot()

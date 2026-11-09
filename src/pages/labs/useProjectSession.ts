@@ -39,11 +39,16 @@ export function useProjectSession(projectId: string | undefined): ProjectSession
         if (controller.signal.aborted) return
         if (record) {
           setCreatedAt(record.createdAt)
-          const hydrated = await hydrateProject(record.document)
-          if (controller.signal.aborted) return
-          useEditorStore
-            .getState()
-            .hydrateProject(record.id, record.name, hydrated.canvas, hydrated.layers)
+          try {
+            const hydrated = await hydrateProject(record.document)
+            if (controller.signal.aborted) return
+            useEditorStore
+              .getState()
+              .hydrateProject(record.id, record.name, hydrated.canvas, hydrated.frame)
+          } catch {
+            useEditorStore.getState().newProject(projectId)
+            setCreatedAt(Date.now())
+          }
         } else {
           useEditorStore.getState().newProject(projectId)
           setCreatedAt(Date.now())

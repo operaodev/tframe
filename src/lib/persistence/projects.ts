@@ -125,9 +125,9 @@ function isProjectDocument(value: unknown): value is ProjectDocument {
   if (!value || typeof value !== 'object') return false
   const doc = value as ProjectDocument
   return (
-    doc.schemaVersion === 1 &&
+    doc.schemaVersion === 3 &&
     doc.type === 'LAB' &&
-    Array.isArray(doc.layers) &&
+    Boolean(doc.frame) &&
     typeof doc.canvas?.width === 'number' &&
     typeof doc.canvas?.height === 'number'
   )

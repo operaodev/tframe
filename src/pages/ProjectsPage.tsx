@@ -23,6 +23,7 @@ import {
   saveProject,
 } from '@/lib/persistence/projects'
 import { downloadText } from '@/lib/export/download'
+import { countDocumentElements } from '@/lib/elements'
 import type { ProjectRecord, ProjectVersion } from '@/lib/types'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -204,7 +205,7 @@ export function ProjectsPage() {
                         </span>
                       </div>
                       <div className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[#7f8a81]">
-                        {project.document.layers.length} {t('layers')} ·{' '}
+                        {countDocumentElements(project.document.frame)} {t('layers')} ·{' '}
                         {project.versionCount} {t('versions')} · {t('updated')}{' '}
                         {formatDate(project.updatedAt)}
                       </div>

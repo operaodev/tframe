@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useEditorStore } from '@/state/editorStore'
+import { findElement } from '@/lib/elements'
 import { useI18n } from '@/i18n/useI18n'
 import { DEFAULT_BACKGROUND } from '@/lib/background'
 import type { BackgroundConfig } from '@/lib/types'
@@ -33,19 +34,18 @@ function ColorInput({
 }
 
 export function BackgroundEditor({
-  layerId,
+  elementId,
   onClose,
   inline = false,
 }: {
-  layerId: string
+  elementId: string
   onClose?: () => void
   inline?: boolean
 }) {
   const { t } = useI18n()
   const background = useEditorStore(
     (state) =>
-      state.layers.find((layer) => layer.id === layerId)?.source?.background ??
-      DEFAULT_BACKGROUND,
+      findElement(state.frame, elementId)?.source?.background ?? DEFAULT_BACKGROUND,
   )
   const setBackground = useEditorStore((state) => state.setBackground)
   const [draft, setDraft] = useState<BackgroundConfig>(background)
@@ -61,15 +61,13 @@ export function BackgroundEditor({
       if (timerRef.current) {
         window.clearTimeout(timerRef.current)
         timerRef.current = 0
-        const exists = useEditorStore
-          .getState()
-          .layers.some((layer) => layer.id === layerId)
+        const exists = Boolean(findElement(useEditorStore.getState().frame, elementId))
         if (exists) {
-          void setBackground(draftRef.current, layerId)
+          void setBackground(draftRef.current, elementId)
         }
       }
     }
-  }, [layerId, setBackground])
+  }, [elementId, setBackground])
 
   const apply = (patch: Partial<BackgroundConfig>) => {
     const next = { ...draft, ...patch }
@@ -77,7 +75,7 @@ export function BackgroundEditor({
     if (timerRef.current) window.clearTimeout(timerRef.current)
     timerRef.current = window.setTimeout(() => {
       timerRef.current = 0
-      void setBackground(next, layerId)
+      void setBackground(next, elementId)
     }, 60)
   }
 

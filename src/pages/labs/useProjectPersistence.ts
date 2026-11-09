@@ -16,7 +16,7 @@ const AUTO_VERSION_CHECK_MS = 30_000
 async function saveCurrentProject(createdAt: number): Promise<void> {
   const state = useEditorStore.getState()
   if (!state.projectId) return
-  const document = await serializeProject(state.projectName, state.canvas, state.layers)
+  const document = await serializeProject(state.projectName, state.canvas, state.frame)
   await saveProject({
     id: state.projectId,
     name: state.projectName,
@@ -30,7 +30,7 @@ async function saveCurrentProject(createdAt: number): Promise<void> {
 async function createVersionFromState(label: string): Promise<void> {
   const state = useEditorStore.getState()
   if (!state.projectId) return
-  const document = await serializeProject(state.projectName, state.canvas, state.layers)
+  const document = await serializeProject(state.projectName, state.canvas, state.frame)
   await createVersion(state.projectId, label, document)
 }
 
@@ -41,7 +41,7 @@ async function createVersionFromState(label: string): Promise<void> {
 export function useProjectPersistence(ready: boolean, createdAt: number): void {
   const { t, language } = useI18n()
   const canvas = useEditorStore((state) => state.canvas)
-  const layers = useEditorStore((state) => state.layers)
+  const frame = useEditorStore((state) => state.frame)
   const projectName = useEditorStore((state) => state.projectName)
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG)
   const lastVersionRef = useRef(0)
@@ -111,7 +111,7 @@ export function useProjectPersistence(ready: boolean, createdAt: number): void {
       void saveCurrentProject(createdAtRef.current)
     }, config.autosaveMs)
     return () => window.clearTimeout(timer)
-  }, [ready, canvas, layers, projectName, config.autosaveMs])
+  }, [ready, canvas, frame, projectName, config.autosaveMs])
 
   useEffect(() => {
     return () => {

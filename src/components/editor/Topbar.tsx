@@ -1,35 +1,25 @@
-/** Barra superior: historial, proyecto, idioma y exportación. */
+/** Barra superior: historial, proyecto, idioma y cambio de imagen. */
 import { useRef } from 'react'
-import {
-  Download,
-  Frame,
-  Languages,
-  Redo2,
-  Save,
-  Settings,
-  Undo2,
-  Upload,
-} from 'lucide-react'
+import { Frame, Languages, Redo2, Save, Settings, Undo2, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
+import { findElement } from '@/lib/elements'
 import { redo, undo } from '@/lib/persistence/history'
 
 export function Topbar() {
   const { t, language, setLanguage } = useI18n()
-  const selectedLayer = useEditorStore((state) =>
-    state.layers.find((layer) => layer.id === state.selectedLayerId),
-  )
+  const frame = useEditorStore((state) => state.frame)
+  const selectedElementId = useEditorStore((state) => state.selectedElementId)
   const projectName = useEditorStore((state) => state.projectName)
   const canUndo = useEditorStore((state) => state.canUndo)
   const canRedo = useEditorStore((state) => state.canRedo)
-  const hasSource = useEditorStore((state) => state.layers.some((layer) => layer.source))
   const loadImage = useEditorStore((state) => state.loadImage)
-  const setExportOpen = useEditorStore((state) => state.setExportOpen)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const selectedElement = findElement(frame, selectedElementId) ?? frame
   const sourceName =
-    selectedLayer?.source?.name ?? (selectedLayer?.source ? t('background') : null)
-  const hasLayerSource = Boolean(selectedLayer?.source)
+    selectedElement.source?.name ?? (selectedElement.source ? t('background') : null)
+  const hasSource = Boolean(selectedElement.source)
 
   return (
     <header
@@ -107,7 +97,7 @@ export function Topbar() {
         >
           <Upload size={14} />
           <span className="hidden sm:inline">
-            {hasLayerSource ? t('changeImage') : t('uploadImage')}
+            {hasSource ? t('changeImage') : t('uploadImage')}
           </span>
         </button>
 
@@ -130,18 +120,6 @@ export function Topbar() {
             </button>
           ))}
         </div>
-
-        <button
-          type="button"
-          data-testid="export-button"
-          onClick={() => setExportOpen(true)}
-          disabled={!hasSource}
-          className="inline-flex items-center gap-2 rounded border border-[#c8ff4d]/60 bg-[#c8ff4d]/15 px-3 py-1.5 text-xs font-medium text-[#eef7db] transition hover:bg-[#c8ff4d]/25 disabled:cursor-not-allowed disabled:opacity-30"
-          title={!hasSource ? t('chooseImageFirst') : t('export')}
-        >
-          <Download size={14} />
-          <span>{t('export')}</span>
-        </button>
       </div>
 
       <input
