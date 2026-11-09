@@ -3,10 +3,13 @@ import { create } from 'zustand'
 import type {
   BackgroundConfig,
   CanvasElement,
+  DiagonalDirection,
   EffectId,
   ElementStyle,
   ElementText,
   Language,
+  LayerMask,
+  LayerPaneOrientation,
   LayerSource,
   PresetId,
   ProjectCanvas,
@@ -24,7 +27,10 @@ import {
 } from '@/lib/ascii/presets'
 import { createBackgroundImage, DEFAULT_BACKGROUND } from '@/lib/background'
 import { randomSeed } from '@/lib/random'
+import { clampCut, clampPaneCount, equalCuts } from '@/lib/layout/layout'
+import { loadShapeMaskFromFile } from '@/lib/layout/maskShape'
 import {
+  DEFAULT_LAYER_MASK,
   FILL_LAYER_STYLE,
   createCanvasElement,
   createElementText,
@@ -88,6 +94,14 @@ interface EditorState {
   setElementOpacity: (elementId: string, opacity: number) => void
   updateElementStyle: (elementId: string, patch: Partial<ElementStyle>) => void
   distributeChildren: (elementId: string) => void
+  setLayerPaneCount: (elementId: string, count: number) => void
+  setLayerOrientation: (elementId: string, orientation: LayerPaneOrientation) => void
+  setLayerDiagonalDirection: (elementId: string, direction: DiagonalDirection) => void
+  setLayerCut: (elementId: string, index: number, value: number) => void
+  resetLayerLayout: (elementId: string) => void
+  setLayerMask: (elementId: string, patch: Partial<LayerMask>) => void
+  resetLayerMaskRect: (elementId: string) => void
+  loadLayerMask: (elementId: string, file: File) => Promise<void>
   updateElementText: (elementId: string, patch: Partial<ElementText>) => void
   loadImage: (file: File, elementId?: string) => Promise<void>
   setBackground: (config: BackgroundConfig, elementId?: string) => Promise<void>
@@ -430,6 +444,107 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           }
         }),
       })),
+    })
+  },
+
+  setLayerPaneCount: (elementId, count) => {
+    const next = clampPaneCount(count)
+    set({
+      frame: updateElementIn(get().frame, elementId, (element) => ({
+        ...element,
+        layout: {
+          ...element.layout,
+          count: next,
+          cuts: equalCuts(next),
+        },
+      })),
+    })
+  },
+
+  setLayerOrientation: (elementId, orientation) => {
+    set({
+      frame: updateElementIn(get().frame, elementId, (element) => ({
+        ...element,
+        layout: {
+          ...element.layout,
+          orientation,
+          cuts: equalCuts(element.layout.count),
+        },
+      })),
+    })
+  },
+
+  setLayerDiagonalDirection: (elementId, direction) => {
+    set({
+      frame: updateElementIn(get().frame, elementId, (element) => ({
+        ...element,
+        layout: { ...element.layout, diagonalDirection: direction },
+      })),
+    })
+  },
+
+  setLayerCut: (elementId, index, value) => {
+    set({
+      frame: updateElementIn(get().frame, elementId, (element) => ({
+        ...element,
+        layout: {
+          ...element.layout,
+          cuts: clampCut(element.layout.cuts, index, value),
+        },
+      })),
+    })
+  },
+
+  resetLayerLayout: (elementId) => {
+    set({
+      frame: updateElementIn(get().frame, elementId, (element) => ({
+        ...element,
+        layout: {
+          ...element.layout,
+          cuts: equalCuts(element.layout.count),
+        },
+      })),
+    })
+  },
+
+  setLayerMask: (elementId, patch) => {
+    set({
+      frame: updateElementIn(get().frame, elementId, (element) => {
+        const mask: LayerMask = {
+          ...(element.mask ?? DEFAULT_LAYER_MASK),
+          ...patch,
+        }
+        if (patch.rect) {
+          mask.rect = {
+            x: Math.max(0, Math.min(1, patch.rect.x)),
+            y: Math.max(0, Math.min(1, patch.rect.y)),
+            w: Math.max(0.05, Math.min(1, patch.rect.w)),
+            h: Math.max(0.05, Math.min(1, patch.rect.h)),
+          }
+        }
+        return { ...element, mask }
+      }),
+    })
+  },
+
+  resetLayerMaskRect: (elementId) => {
+    set({
+      frame: updateElementIn(get().frame, elementId, (element) => ({
+        ...element,
+        mask: {
+          ...(element.mask ?? DEFAULT_LAYER_MASK),
+          rect: { ...DEFAULT_LAYER_MASK.rect },
+        },
+      })),
+    })
+  },
+
+  loadLayerMask: async (elementId, file) => {
+    const customMask = await loadShapeMaskFromFile(file)
+    get().setLayerMask(elementId, {
+      enabled: true,
+      shape: 'custom',
+      customMask,
     })
   },
 

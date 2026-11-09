@@ -3,6 +3,9 @@
 Estado global del editor con Zustand.
 
 - `editorStore.ts`: frame raíz, capas, selección, canvas y acciones.
+- Acciones de capa: `addElement`, `updateElementStyle`, `distributeChildren`, `setLayerPaneCount`, `setLayerOrientation`, `setLayerCut`, `setLayerMask`, `loadLayerMask`.
+- Acciones de contenido: `loadImage`, `setBackground`, `clearElementSource`.
+- Acciones de efecto: `updateEffect`, `setElementFilter`, `applyPresetToElement`.
 
 ## Acciones principales
 

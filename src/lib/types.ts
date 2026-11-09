@@ -243,6 +243,10 @@ export type ElementJustify =
 export type ElementAlign = 'stretch' | 'flex-start' | 'center' | 'flex-end'
 export type ElementTextAlign = 'left' | 'center' | 'right'
 export type ElementFont = 'sans' | 'mono' | 'display'
+export type BackgroundSize = 'cover' | 'contain' | 'auto'
+export type BackgroundRepeat = 'no-repeat' | 'repeat' | 'repeat-x' | 'repeat-y'
+export type LayerPaneOrientation = 'vertical' | 'horizontal' | 'diagonal'
+export type LayerMaskMode = 'inside' | 'outside'
 
 /** Contenido textual de una capa. */
 export interface ElementText {
@@ -279,6 +283,25 @@ export interface ElementStyle {
   zIndex: number
   overflow: ElementOverflow
   borderRadius: number
+  backgroundSize: BackgroundSize
+  backgroundRepeat: BackgroundRepeat
+  backgroundPosition: string
+}
+
+export interface LayerLayout {
+  count: number
+  orientation: LayerPaneOrientation
+  cuts: number[]
+  diagonalDirection: DiagonalDirection
+}
+
+export interface LayerMask {
+  enabled: boolean
+  shape: ShapeKind
+  rect: PaneRect
+  mode: LayerMaskMode
+  fade: number
+  customMask?: ShapeMask
 }
 
 /**
@@ -296,6 +319,8 @@ export interface CanvasElement {
   text: ElementText | null
   effect: TerminalEffect | null
   style: ElementStyle
+  layout: LayerLayout
+  mask: LayerMask | null
   children: CanvasElement[]
 }
 
@@ -310,6 +335,8 @@ export interface ElementDocument {
   text: ElementText | null
   effect: TerminalEffect | null
   style: ElementStyle
+  layout: LayerLayout
+  mask: LayerMask | null
   children: ElementDocument[]
 }
 

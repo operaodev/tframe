@@ -7,8 +7,9 @@ Interfaz del editor de frames y capas.
 - `Artboard.tsx`: lienzo DOM con zoom, drop de archivos y estado vacío.
 - `ElementView.tsx`: render recursivo de frame/capas, fondos, texto, efectos y handles.
 - `ElementsPanel.tsx`: árbol de capas y acciones de creación/orden/duplicado.
-- `ElementInspector.tsx`: contenido, texto, layout, posición, tamaño y opacidad.
-- `EffectInspector.tsx`: efecto de la capa seleccionada.
+- `FrameInspector.tsx`: fondo, opacidad y layout base del frame (izquierda).
+- `ElementInspector.tsx`: contenido, texto, CSS, división y máscara de la capa (derecha).
+- `EffectInspector.tsx`: efecto de la capa seleccionada (derecha).
 - `BackgroundEditor.tsx`: color/degradado del elemento.
 - `ProjectPanel.tsx`: tamaño del lienzo, aspecto y opacidad global.
 - `PlaybackPanel.tsx`: reproducción y FPS.

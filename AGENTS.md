@@ -62,19 +62,20 @@ Reglas de dependencia:
 
 ## Modelo actual
 
-- `Project` tiene un `frame` raíz y un `canvas`.
-- `CanvasElement` representa tanto frames como capas:
+- `Project` tiene un único `frame` raíz y un `canvas`.
+- `CanvasElement` representa el frame y sus capas:
   - `source`: imagen o fondo generado.
   - `text`: contenido textual opcional.
   - `effect`: efecto de canvas opcional.
-  - `style`: propiedades CSS editables.
+  - `style`: propiedades CSS editables, incluido el fondo CSS.
+  - `layout`: división de la capa en paneles.
+  - `mask`: máscara de forma con fade.
   - `children`: subcapas.
-- El frame raíz ocupa el lienzo y contiene las capas.
-- Cada capa puede tener su propio fondo, texto, efecto y hijos.
-- Las capas se apilan; en `position: absolute` quedan fuera del flujo.
-- El frame/capa puede usar `display: block | flex | grid`.
-- Las capas usan `position: static | relative | absolute` y propiedades de tamaño/inset.
-- El botón “Repartir capas” convierte las hijas en elementos de flujo y calcula tamaños para flex/grid.
+- El frame ocupa el 100% del lienzo; el usuario define el tamaño/aspecto del proyecto.
+- El frame tiene fondo (imagen, color o degradado), `background-size`, `background-repeat`, `background-position`, opacidad y layout.
+- Cada capa puede tener su propio fondo, texto, efecto, división y máscara.
+- Una capa puede dividirse en 0-4 paneles (vertical, horizontal o diagonal) con cortes ajustables.
+- La máscara recorta el fondo y el efecto de la capa: formas círculo/estrella/triángulo/corazón o PNG personalizado, modo dentro/fuera y fade.
 - El historial agrupa gestos completos mediante transacciones.
 - La persistencia usa `schemaVersion: 3`; los proyectos antiguos se descartan.
 
@@ -83,10 +84,10 @@ Reglas de dependencia:
 - Clic en una capa o frame: seleccionar.
 - Handle superior izquierdo: mover capa (absolute/relative).
 - Handle inferior derecho: redimensionar.
-- Inspector izquierdo: contenido, texto, layout, posición, tamaño, opacidad y visibilidad.
-- Inspector derecho: efecto de la capa seleccionada y opacidad solo si hay efecto.
+- Inspector izquierdo: frame (fondo, opacidad, layout base).
+- Inspector derecho: capa seleccionada (contenido, texto, CSS, división, máscara, efecto).
 - El árbol de capas permite añadir imagen, color, degradado, texto o capa vacía.
-- No hay editor de vértices; el layout es CSS.
+- No hay editor de vértices; el layout es CSS y la máscara usa formas/fade.
 
 ## Convenciones
 

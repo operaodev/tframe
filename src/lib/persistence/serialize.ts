@@ -63,6 +63,16 @@ async function serializeElement(element: CanvasElement): Promise<ElementDocument
       ? { ...element.effect, params: { ...element.effect.params } }
       : null,
     style: { ...element.style },
+    layout: { ...element.layout, cuts: [...element.layout.cuts] },
+    mask: element.mask
+      ? {
+          ...element.mask,
+          rect: { ...element.mask.rect },
+          customMask: element.mask.customMask
+            ? { ...element.mask.customMask }
+            : undefined,
+        }
+      : null,
     children: await Promise.all(element.children.map(serializeElement)),
   }
 }
@@ -108,6 +118,16 @@ async function hydrateElement(element: ElementDocument): Promise<CanvasElement> 
       ? { ...element.effect, params: { ...element.effect.params } }
       : null,
     style: { ...element.style },
+    layout: { ...element.layout, cuts: [...element.layout.cuts] },
+    mask: element.mask
+      ? {
+          ...element.mask,
+          rect: { ...element.mask.rect },
+          customMask: element.mask.customMask
+            ? { ...element.mask.customMask }
+            : undefined,
+        }
+      : null,
     children: await Promise.all(element.children.map(hydrateElement)),
   }
 }
@@ -150,6 +170,16 @@ function cloneElement(element: CanvasElement): CanvasElement {
   return {
     ...element,
     style: { ...element.style },
+    layout: { ...element.layout, cuts: [...element.layout.cuts] },
+    mask: element.mask
+      ? {
+          ...element.mask,
+          rect: { ...element.mask.rect },
+          customMask: element.mask.customMask
+            ? { ...element.mask.customMask }
+            : undefined,
+        }
+      : null,
     text: element.text ? { ...element.text } : null,
     effect: element.effect
       ? { ...element.effect, params: { ...element.effect.params } }

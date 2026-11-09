@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { GripVertical } from 'lucide-react'
 import { useEditorStore } from '@/state/editorStore'
 import { beginHistoryTransaction, endHistoryTransaction } from '@/lib/persistence/history'
 import { TerminalEffect } from '@/components/editor/TerminalEffect'
+import { clipPathFor, getPaneGeometries } from '@/lib/layout/layout'
+import { createShapeFadeMask } from '@/lib/layout/shapeFade'
 import type { CanvasElement, ElementStyle } from '@/lib/types'
 
 interface ElementViewProps {
@@ -119,6 +121,47 @@ export function ElementView({ element, isRoot = false }: ElementViewProps) {
   const selected = element.id === selectedElementId
   const style = cssStyle(element.style)
 
+  const paneGeometries = useMemo(() => {
+    if (element.layout.count <= 1) return []
+    return getPaneGeometries(
+      {
+        count: element.layout.count,
+        orientation: element.layout.orientation,
+        cuts: element.layout.cuts,
+        diagonalDirection: element.layout.diagonalDirection,
+      },
+      Array.from({ length: element.layout.count }, (_, index) => `pane-${index}`),
+    )
+  }, [element.layout])
+
+  const maskImage = useMemo(() => {
+    const mask = element.mask
+    if (!mask?.enabled || box.width < 2 || box.height < 2) return null
+    return createShapeFadeMask({
+      layerWidth: box.width,
+      layerHeight: box.height,
+      shape: mask.shape,
+      shapeRect: mask.rect,
+      mode: mask.mode === 'inside' ? 'inside-out' : 'outside-in',
+      fade: mask.fade,
+      customMask: mask.customMask,
+      maxWidth: 512,
+    })
+  }, [element.mask, box.width, box.height])
+
+  const contentMaskStyle: CSSProperties | undefined = maskImage
+    ? {
+        maskImage: `url("${maskImage.dataUrl}")`,
+        WebkitMaskImage: `url("${maskImage.dataUrl}")`,
+        maskSize: '100% 100%',
+        WebkitMaskSize: '100% 100%',
+        maskRepeat: 'no-repeat',
+        WebkitMaskRepeat: 'no-repeat',
+        maskPosition: 'center',
+        WebkitMaskPosition: 'center',
+      }
+    : undefined
+
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>, mode: DragMode) => {
     if (element.kind === 'frame') return
     event.preventDefault()
@@ -181,47 +224,76 @@ export function ElementView({ element, isRoot = false }: ElementViewProps) {
         selectElement(element.id)
       }}
     >
-      {element.source && (
-        <img
-          src={element.source.url}
-          alt=""
-          draggable={false}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            opacity: element.backgroundOpacity,
-            pointerEvents: 'none',
-          }}
-        />
-      )}
-
-      {element.effect && element.source && box.width > 1 && box.height > 1 && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            pointerEvents: 'none',
-          }}
-        >
-          <TerminalEffect
-            image={element.source.image}
-            imageWidth={element.source.width}
-            imageHeight={element.source.height}
-            effect={element.effect}
-            playing={playing}
-            fps={fps}
-            cssWidth={box.width * zoom}
-            cssHeight={box.height * zoom}
-            dpr={Math.min(window.devicePixelRatio || 1, 1.5)}
-            opacity={1}
+      <div style={{ position: 'absolute', inset: 0, ...contentMaskStyle }}>
+        {element.source && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundImage: `url("${element.source.url}")`,
+              backgroundSize: element.style.backgroundSize,
+              backgroundRepeat: element.style.backgroundRepeat,
+              backgroundPosition: element.style.backgroundPosition,
+              opacity: element.backgroundOpacity,
+              pointerEvents: 'none',
+            }}
           />
-        </div>
-      )}
+        )}
 
-      {element.text && <div style={textStyle(element)}>{element.text.value}</div>}
+        {element.effect &&
+          element.source &&
+          box.width > 1 &&
+          box.height > 1 &&
+          (paneGeometries.length > 1 ? (
+            paneGeometries.map((geometry, index) => (
+              <div
+                key={`pane-${index}`}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  pointerEvents: 'none',
+                  clipPath: clipPathFor(geometry.polygon),
+                }}
+              >
+                <TerminalEffect
+                  image={element.source!.image}
+                  imageWidth={element.source!.width}
+                  imageHeight={element.source!.height}
+                  effect={element.effect!}
+                  playing={playing}
+                  fps={fps}
+                  cssWidth={box.width * zoom}
+                  cssHeight={box.height * zoom}
+                  dpr={Math.min(window.devicePixelRatio || 1, 1.5)}
+                  opacity={1}
+                />
+              </div>
+            ))
+          ) : (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+              }}
+            >
+              <TerminalEffect
+                image={element.source.image}
+                imageWidth={element.source.width}
+                imageHeight={element.source.height}
+                effect={element.effect}
+                playing={playing}
+                fps={fps}
+                cssWidth={box.width * zoom}
+                cssHeight={box.height * zoom}
+                dpr={Math.min(window.devicePixelRatio || 1, 1.5)}
+                opacity={1}
+              />
+            </div>
+          ))}
+
+        {element.text && <div style={textStyle(element)}>{element.text.value}</div>}
+      </div>
 
       {element.children.map((child) => (
         <ElementView key={child.id} element={child} />

@@ -44,13 +44,16 @@ pnpm format:check
 
 ## Editor
 
-- **Frame raíz**: contenedor a tamaño de lienzo.
-- **Capas**: cada elemento añadido es una capa `div`.
+- **Frame raíz único**: contenedor a tamaño de lienzo; el usuario define aspecto y píxeles.
+- **Fondo del frame**: imagen, color o degradado con `background-size`, `repeat` y `position`; opacidad propia.
+- **Capas**: cada efecto es una capa `div` con su propio fondo, texto, efecto, división y máscara.
 - **Contenido por capa**: imagen, color sólido, degradado, texto o vacío.
-- **Fondo propio por capa**: cada capa puede tener su imagen o fondo.
+- **Fondo propio por capa**: cada capa puede tener su imagen o fondo con opciones CSS.
+- **División por capa**: 0-4 paneles, vertical/horizontal/diagonal, cortes ajustables.
+- **Máscara por capa**: círculo, estrella, triángulo, corazón o PNG; modo dentro/fuera y desvanecimiento.
 - **Texto**: capas de texto con tamaño, color, peso, alineación, interlineado y tipografía.
 - **Efectos por capa**: PixelArt, Matrix, ASCII, distorsión de píxeles, ladrillos, LED, vidrio, térmica y CRT.
-- **Layout CSS**:
+- **Layout CSS de capas**:
   - `display`: block, flex o grid.
   - Flex: dirección, wrap, justify, align, gap.
   - Grid: columnas, filas y gap.
@@ -59,8 +62,10 @@ pnpm format:check
 - **Repartir capas**: convierte las hijas en elementos de flujo y calcula tamaños para flex/grid.
 - **Manipulación directa**: handle para mover y handle para redimensionar la capa seleccionada.
 - **Árbol de capas**: seleccionar, renombrar, duplicar, reordenar, ocultar y eliminar.
-- **Opacidad y visibilidad** por capa.
-- **Inspector derecho**: efecto de la capa y opacidad solo si hay efecto.
+- **Inspectores**:
+  - Izquierda: frame (fondo, opacidad y layout base).
+  - Derecha: capa (contenido, texto, CSS, división, máscara y efecto).
+- **Opacidad de capa** en el inspector derecho.
 - **Zoom**: botones, porcentaje, `Ctrl/Cmd + rueda` y atajos.
 - **Historial**: undo/redo agrupado por gestos.
 - **Persistencia**: autosave, versiones y configuración en IndexedDB.

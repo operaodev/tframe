@@ -4,6 +4,8 @@ import type {
   ElementKind,
   ElementStyle,
   ElementText,
+  LayerLayout,
+  LayerMask,
   ProjectCanvas,
 } from '@/lib/types'
 import { createId } from '@/lib/random'
@@ -31,6 +33,24 @@ export const DEFAULT_ELEMENT_STYLE: ElementStyle = {
   zIndex: 0,
   overflow: 'hidden',
   borderRadius: 0,
+  backgroundSize: 'cover',
+  backgroundRepeat: 'no-repeat',
+  backgroundPosition: 'center',
+}
+
+export const DEFAULT_LAYER_LAYOUT: LayerLayout = {
+  count: 1,
+  orientation: 'vertical',
+  cuts: [],
+  diagonalDirection: 'down',
+}
+
+export const DEFAULT_LAYER_MASK: LayerMask = {
+  enabled: false,
+  shape: 'circle',
+  rect: { x: 0.25, y: 0.15, w: 0.5, h: 0.7 },
+  mode: 'inside',
+  fade: 0.5,
 }
 
 /** Estilo de una capa que ocupa el frame completo. */
@@ -72,6 +92,8 @@ export function createCanvasElement(
     text,
     effect: null,
     style: { ...DEFAULT_ELEMENT_STYLE, ...style },
+    layout: { ...DEFAULT_LAYER_LAYOUT, cuts: [] },
+    mask: null,
     children: [],
   }
 }
@@ -153,6 +175,16 @@ export function cloneElement(element: CanvasElement): CanvasElement {
   return {
     ...element,
     style: { ...element.style },
+    layout: { ...element.layout, cuts: [...element.layout.cuts] },
+    mask: element.mask
+      ? {
+          ...element.mask,
+          rect: { ...element.mask.rect },
+          customMask: element.mask.customMask
+            ? { ...element.mask.customMask }
+            : undefined,
+        }
+      : null,
     text: element.text ? { ...element.text } : null,
     effect: element.effect
       ? { ...element.effect, params: { ...element.effect.params } }
@@ -171,6 +203,16 @@ export function duplicateElementWithNewIds(
     id: createId(element.kind),
     name: `${element.name} ${nameSuffix}`,
     style: { ...element.style },
+    layout: { ...element.layout, cuts: [...element.layout.cuts] },
+    mask: element.mask
+      ? {
+          ...element.mask,
+          rect: { ...element.mask.rect },
+          customMask: element.mask.customMask
+            ? { ...element.mask.customMask }
+            : undefined,
+        }
+      : null,
     text: element.text ? { ...element.text } : null,
     effect: element.effect
       ? { ...element.effect, params: { ...element.effect.params } }

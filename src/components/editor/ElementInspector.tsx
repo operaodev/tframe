@@ -1,14 +1,28 @@
-/** Inspector de contenido, CSS y texto del elemento seleccionado. */
+/** Inspector derecho de la capa seleccionada: contenido, CSS, división y máscara. */
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
-import { ImagePlus, Layers, Palette, Trash2 } from 'lucide-react'
+import {
+  Circle,
+  Heart,
+  ImagePlus,
+  Layers,
+  Palette,
+  RotateCcw,
+  Star,
+  Trash2,
+  Triangle,
+  Upload,
+} from 'lucide-react'
 import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
-import { Section } from '@/components/ui/inspector-fields'
+import { NumberField, Section } from '@/components/ui/inspector-fields'
 import { BackgroundEditor } from '@/components/editor/BackgroundEditor'
 import { DEFAULT_BACKGROUND } from '@/lib/background'
-import { findElement } from '@/lib/elements'
+import { DEFAULT_LAYER_MASK, findElement } from '@/lib/elements'
+import { MIN_FRACTION } from '@/lib/layout/layout'
 import type {
+  BackgroundRepeat,
+  BackgroundSize,
   ElementAlign,
   ElementDisplay,
   ElementFlexDirection,
@@ -19,6 +33,7 @@ import type {
   ElementPosition,
   ElementStyle,
   ElementTextAlign,
+  ShapeKind,
 } from '@/lib/types'
 
 function NumberInput({
@@ -92,7 +107,6 @@ export function ElementInspector() {
   const element = findElement(frame, selectedElementId) ?? frame
   const setElementName = useEditorStore((state) => state.setElementName)
   const setElementVisible = useEditorStore((state) => state.setElementVisible)
-  const setElementOpacity = useEditorStore((state) => state.setElementOpacity)
   const updateElementStyle = useEditorStore((state) => state.updateElementStyle)
   const distributeChildren = useEditorStore((state) => state.distributeChildren)
   const updateElementText = useEditorStore((state) => state.updateElementText)
@@ -102,19 +116,42 @@ export function ElementInspector() {
     (state) => state.setElementBackgroundOpacity,
   )
   const clearElementSource = useEditorStore((state) => state.clearElementSource)
+  const setLayerPaneCount = useEditorStore((state) => state.setLayerPaneCount)
+  const setLayerOrientation = useEditorStore((state) => state.setLayerOrientation)
+  const setLayerDiagonalDirection = useEditorStore(
+    (state) => state.setLayerDiagonalDirection,
+  )
+  const setLayerCut = useEditorStore((state) => state.setLayerCut)
+  const resetLayerLayout = useEditorStore((state) => state.resetLayerLayout)
+  const setLayerMask = useEditorStore((state) => state.setLayerMask)
+  const resetLayerMaskRect = useEditorStore((state) => state.resetLayerMaskRect)
+  const loadLayerMask = useEditorStore((state) => state.loadLayerMask)
   const fileRef = useRef<HTMLInputElement>(null)
-  const isFrame = element.kind === 'frame'
+  const maskFileRef = useRef<HTMLInputElement>(null)
   const updateStyle = (patch: Partial<ElementStyle>) =>
     updateElementStyle(element.id, patch)
+
+  if (element.kind === 'frame') {
+    return (
+      <div
+        data-testid="inspector-no-layer"
+        className="rounded border border-dashed border-[#2b322d] p-4 text-center text-xs text-[#8d978f]"
+      >
+        {t('selectLayerHint')}
+      </div>
+    )
+  }
+
+  const mask = element.mask ?? DEFAULT_LAYER_MASK
 
   return (
     <section data-testid="element-inspector" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#8d978f]">
-          {isFrame ? t('frameLabel') : t('layers')}
+          {t('layers')}
         </h2>
         <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#69736b]">
-          {isFrame ? 'FRAME' : element.text ? 'TEXT' : 'DIV'}
+          {element.text ? 'TEXT' : 'DIV'}
         </span>
       </div>
 
@@ -170,16 +207,50 @@ export function ElementInspector() {
         </div>
 
         {element.source && (
-          <div className="flex items-center justify-between gap-2 text-[10px] text-[#7f8a81]">
-            <span className="truncate">{element.source.name ?? t('background')}</span>
-            <span className="font-mono">
-              {element.source.width} × {element.source.height}
-            </span>
-          </div>
-        )}
-
-        {element.source?.kind === 'background' && (
           <>
+            <div className="flex items-center justify-between gap-2 text-[10px] text-[#7f8a81]">
+              <span className="truncate">{element.source.name ?? t('background')}</span>
+              <span className="font-mono">
+                {element.source.width} × {element.source.height}
+              </span>
+            </div>
+            <SelectInput<BackgroundSize>
+              label={t('backgroundSize')}
+              value={element.style.backgroundSize}
+              options={[
+                { value: 'cover', label: 'cover' },
+                { value: 'contain', label: 'contain' },
+                { value: 'auto', label: 'auto' },
+              ]}
+              onChange={(backgroundSize) => updateStyle({ backgroundSize })}
+            />
+            <SelectInput<BackgroundRepeat>
+              label={t('backgroundRepeat')}
+              value={element.style.backgroundRepeat}
+              options={[
+                { value: 'no-repeat', label: 'no-repeat' },
+                { value: 'repeat', label: 'repeat' },
+                { value: 'repeat-x', label: 'repeat-x' },
+                { value: 'repeat-y', label: 'repeat-y' },
+              ]}
+              onChange={(backgroundRepeat) => updateStyle({ backgroundRepeat })}
+            />
+            <SelectInput<string>
+              label={t('backgroundPosition')}
+              value={element.style.backgroundPosition}
+              options={[
+                { value: 'center', label: 'center' },
+                { value: 'top left', label: 'top left' },
+                { value: 'top center', label: 'top center' },
+                { value: 'top right', label: 'top right' },
+                { value: 'center left', label: 'center left' },
+                { value: 'center right', label: 'center right' },
+                { value: 'bottom left', label: 'bottom left' },
+                { value: 'bottom center', label: 'bottom center' },
+                { value: 'bottom right', label: 'bottom right' },
+              ]}
+              onChange={(backgroundPosition) => updateStyle({ backgroundPosition })}
+            />
             <label className="block">
               <div className="mb-1 flex items-center justify-between">
                 <span className="text-[10px] text-[#7f8a81]">
@@ -201,7 +272,9 @@ export function ElementInspector() {
                 className="term-range w-full"
               />
             </label>
-            <BackgroundEditor elementId={element.id} inline key={element.id} />
+            {element.source.kind === 'background' && (
+              <BackgroundEditor elementId={element.id} inline key={element.id} />
+            )}
           </>
         )}
 
@@ -412,117 +485,365 @@ export function ElementInspector() {
         )}
       </Section>
 
-      {!isFrame && (
-        <Section title={t('position')}>
-          <SelectInput<ElementPosition>
-            label={t('position')}
-            value={element.style.position}
-            options={[
-              { value: 'static', label: t('positionStatic') },
-              { value: 'relative', label: t('positionRelative') },
-              { value: 'absolute', label: t('positionAbsolute') },
-            ]}
-            onChange={(position) => {
-              const patch: Partial<ElementStyle> = { position }
-              // Al pasar al flujo, conservamos un tamaño visible editable.
-              if (position !== 'absolute') {
-                if (element.style.width === null) {
-                  patch.width = Math.round(Number(frame.style.width) || 1600)
-                }
-                if (element.style.height === null) {
-                  patch.height = Math.round(Number(frame.style.height) || 900)
-                }
+      <Section title={t('position')}>
+        <SelectInput<ElementPosition>
+          label={t('position')}
+          value={element.style.position}
+          options={[
+            { value: 'static', label: t('positionStatic') },
+            { value: 'relative', label: t('positionRelative') },
+            { value: 'absolute', label: t('positionAbsolute') },
+          ]}
+          onChange={(position) => {
+            const patch: Partial<ElementStyle> = { position }
+            // Al pasar al flujo, conservamos un tamaño visible editable.
+            if (position !== 'absolute') {
+              if (element.style.width === null) {
+                patch.width = Math.round(Number(frame.style.width) || 1600)
               }
-              updateStyle(patch)
-            }}
-          />
-          <Row>
-            <NumberInput
-              label={t('insetTop')}
-              value={element.style.top}
-              placeholder="auto"
-              onChange={(top) => updateStyle({ top })}
-            />
-            <NumberInput
-              label={t('insetRight')}
-              value={element.style.right}
-              placeholder="auto"
-              onChange={(right) => updateStyle({ right })}
-            />
-          </Row>
-          <Row>
-            <NumberInput
-              label={t('insetBottom')}
-              value={element.style.bottom}
-              placeholder="auto"
-              onChange={(bottom) => updateStyle({ bottom })}
-            />
-            <NumberInput
-              label={t('insetLeft')}
-              value={element.style.left}
-              placeholder="auto"
-              onChange={(left) => updateStyle({ left })}
-            />
-          </Row>
-          <Row>
-            <NumberInput
-              label={t('width')}
-              value={element.style.width}
-              placeholder="auto"
-              onChange={(width) => updateStyle({ width })}
-            />
-            <NumberInput
-              label={t('height')}
-              value={element.style.height}
-              placeholder="auto"
-              onChange={(height) => updateStyle({ height })}
-            />
-          </Row>
-          <Row>
-            <NumberInput
-              label={t('minWidth')}
-              value={element.style.minWidth}
-              onChange={(minWidth) => updateStyle({ minWidth: minWidth ?? 0 })}
-            />
-            <NumberInput
-              label={t('minHeight')}
-              value={element.style.minHeight}
-              onChange={(minHeight) => updateStyle({ minHeight: minHeight ?? 0 })}
-            />
-          </Row>
-          <NumberInput
-            label={t('margin')}
-            value={element.style.margin}
-            onChange={(margin) => updateStyle({ margin: margin ?? 0 })}
-          />
-          <NumberInput
-            label={t('zIndex')}
-            value={element.style.zIndex}
-            onChange={(zIndex) => updateStyle({ zIndex: zIndex ?? 0 })}
-          />
-        </Section>
-      )}
-
-      <Section title={t('panel')}>
-        <label className="block">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-[10px] text-[#7f8a81]">{t('opacity')}</span>
-            <span className="font-mono text-[10px] text-[#8d978f]">
-              {Math.round(element.opacity * 100)}%
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={element.opacity}
-            onChange={(event) =>
-              setElementOpacity(element.id, Number(event.target.value))
+              if (element.style.height === null) {
+                patch.height = Math.round(Number(frame.style.height) || 900)
+              }
             }
-            className="term-range w-full"
+            updateStyle(patch)
+          }}
+        />
+        <Row>
+          <NumberInput
+            label={t('insetTop')}
+            value={element.style.top}
+            placeholder="auto"
+            onChange={(top) => updateStyle({ top })}
+          />
+          <NumberInput
+            label={t('insetRight')}
+            value={element.style.right}
+            placeholder="auto"
+            onChange={(right) => updateStyle({ right })}
+          />
+        </Row>
+        <Row>
+          <NumberInput
+            label={t('insetBottom')}
+            value={element.style.bottom}
+            placeholder="auto"
+            onChange={(bottom) => updateStyle({ bottom })}
+          />
+          <NumberInput
+            label={t('insetLeft')}
+            value={element.style.left}
+            placeholder="auto"
+            onChange={(left) => updateStyle({ left })}
+          />
+        </Row>
+        <Row>
+          <NumberInput
+            label={t('width')}
+            value={element.style.width}
+            placeholder="auto"
+            onChange={(width) => updateStyle({ width })}
+          />
+          <NumberInput
+            label={t('height')}
+            value={element.style.height}
+            placeholder="auto"
+            onChange={(height) => updateStyle({ height })}
+          />
+        </Row>
+        <Row>
+          <NumberInput
+            label={t('minWidth')}
+            value={element.style.minWidth}
+            onChange={(minWidth) => updateStyle({ minWidth: minWidth ?? 0 })}
+          />
+          <NumberInput
+            label={t('minHeight')}
+            value={element.style.minHeight}
+            onChange={(minHeight) => updateStyle({ minHeight: minHeight ?? 0 })}
+          />
+        </Row>
+        <NumberInput
+          label={t('margin')}
+          value={element.style.margin}
+          onChange={(margin) => updateStyle({ margin: margin ?? 0 })}
+        />
+        <NumberInput
+          label={t('zIndex')}
+          value={element.style.zIndex}
+          onChange={(zIndex) => updateStyle({ zIndex: zIndex ?? 0 })}
+        />
+      </Section>
+
+      <Section title={t('division')}>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-[10px] text-[#7f8a81]">{t('panes')}</span>
+          <span className="font-mono text-[10px] text-[#8d978f]">
+            {element.layout.count}
+          </span>
+        </div>
+        <div className="grid grid-cols-5 gap-1.5">
+          {[0, 1, 2, 3, 4].map((count) => (
+            <button
+              key={count}
+              type="button"
+              data-testid={`layer-pane-count-${count}`}
+              onClick={() => setLayerPaneCount(element.id, count)}
+              className={`rounded border py-1.5 font-mono text-[11px] transition ${
+                element.layout.count === count
+                  ? 'border-[#c8ff4d]/70 bg-[#c8ff4d]/15 text-[#eef7db]'
+                  : 'border-[#2b322d] bg-[#151917] text-[#9aa59c] hover:border-[#c8ff4d]/40'
+              }`}
+            >
+              {count === 0 ? 'X' : count}
+            </button>
+          ))}
+        </div>
+
+        {element.layout.count > 1 && (
+          <>
+            <div className="mt-2 text-[10px] text-[#7f8a81]">{t('orientation')}</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['vertical', 'horizontal', 'diagonal'] as const).map((orientation) => (
+                <button
+                  key={orientation}
+                  type="button"
+                  data-testid={`layer-orientation-${orientation}`}
+                  onClick={() => setLayerOrientation(element.id, orientation)}
+                  className={`rounded border py-1.5 text-[9px] uppercase transition ${
+                    element.layout.orientation === orientation
+                      ? 'border-[#c8ff4d]/70 bg-[#c8ff4d]/15 text-[#eef7db]'
+                      : 'border-[#2b322d] bg-[#151917] text-[#9aa59c] hover:border-[#c8ff4d]/40'
+                  }`}
+                >
+                  {t(orientation)}
+                </button>
+              ))}
+            </div>
+
+            {element.layout.orientation === 'diagonal' && (
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['down', 'up'] as const).map((direction) => (
+                  <button
+                    key={direction}
+                    type="button"
+                    data-testid={`layer-diagonal-${direction}`}
+                    onClick={() => setLayerDiagonalDirection(element.id, direction)}
+                    className={`rounded border py-1.5 text-[9px] uppercase transition ${
+                      element.layout.diagonalDirection === direction
+                        ? 'border-[#c8ff4d]/70 bg-[#c8ff4d]/15 text-[#eef7db]'
+                        : 'border-[#2b322d] bg-[#151917] text-[#9aa59c] hover:border-[#c8ff4d]/40'
+                    }`}
+                  >
+                    {t(direction === 'down' ? 'diagonalDown' : 'diagonalUp')}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-2 flex flex-col gap-2">
+              {element.layout.cuts.map((cut, index) => (
+                <label key={index} className="block">
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-[10px] text-[#7f8a81]">
+                      {t('cut')} {index + 1}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#8d978f]">
+                      {Math.round(cut * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={MIN_FRACTION * 100}
+                    max={(1 - MIN_FRACTION) * 100}
+                    step={1}
+                    value={cut * 100}
+                    onChange={(event) =>
+                      setLayerCut(element.id, index, Number(event.target.value) / 100)
+                    }
+                    className="term-range w-full"
+                  />
+                </label>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => resetLayerLayout(element.id)}
+              className="term-secondary-button"
+            >
+              <RotateCcw size={12} />
+              {t('resetDistribution')}
+            </button>
+          </>
+        )}
+      </Section>
+
+      <Section title={t('mask')}>
+        <label className="flex items-center justify-between gap-2 text-[11px] text-[#b7c0b7]">
+          <span>{t('maskEnabled')}</span>
+          <input
+            type="checkbox"
+            data-testid="layer-mask-enabled"
+            checked={mask.enabled}
+            onChange={(event) =>
+              setLayerMask(element.id, { enabled: event.target.checked })
+            }
+            className="term-checkbox"
           />
         </label>
+
+        {mask.enabled && (
+          <>
+            <p className="text-[9px] leading-relaxed text-[#7f8a81]">
+              {t('layerMaskHint')}
+            </p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[
+                { kind: 'circle' as ShapeKind, Icon: Circle, label: t('shapeCircle') },
+                { kind: 'star' as ShapeKind, Icon: Star, label: t('shapeStar') },
+                {
+                  kind: 'triangle' as ShapeKind,
+                  Icon: Triangle,
+                  label: t('shapeTriangle'),
+                },
+                { kind: 'heart' as ShapeKind, Icon: Heart, label: t('shapeHeart') },
+              ].map(({ kind, Icon, label }) => (
+                <button
+                  key={kind}
+                  type="button"
+                  data-testid={`layer-mask-shape-${kind}`}
+                  onClick={() => setLayerMask(element.id, { shape: kind })}
+                  title={label}
+                  aria-label={label}
+                  className={`inline-flex items-center justify-center rounded border py-2 transition ${
+                    mask.shape === kind
+                      ? 'border-[#c8ff4d]/70 bg-[#c8ff4d]/15 text-[#eef7db]'
+                      : 'border-[#2b322d] bg-[#151917] text-[#9aa59c] hover:border-[#c8ff4d]/40'
+                  }`}
+                >
+                  <Icon size={14} />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  if (mask.customMask) {
+                    setLayerMask(element.id, { shape: 'custom' })
+                  } else {
+                    maskFileRef.current?.click()
+                  }
+                }}
+                title={t('maskCustom')}
+                aria-label={t('maskCustom')}
+                className={`inline-flex items-center justify-center rounded border py-2 transition ${
+                  mask.shape === 'custom'
+                    ? 'border-[#c8ff4d]/70 bg-[#c8ff4d]/15 text-[#eef7db]'
+                    : 'border-[#2b322d] bg-[#151917] text-[#9aa59c] hover:border-[#c8ff4d]/40'
+                }`}
+              >
+                <Upload size={14} />
+              </button>
+            </div>
+
+            <SelectInput<'inside' | 'outside'>
+              label={t('maskMode')}
+              value={mask.mode}
+              options={[
+                { value: 'inside', label: t('maskInside') },
+                { value: 'outside', label: t('maskOutside') },
+              ]}
+              onChange={(mode) => setLayerMask(element.id, { mode })}
+            />
+
+            <NumberField
+              label={t('maskFade')}
+              testId="mask-fade"
+              value={mask.fade}
+              min={0}
+              max={1}
+              step={0.01}
+              defaultValue={0.5}
+              format="percent"
+              onChange={(fade) => setLayerMask(element.id, { fade })}
+            />
+
+            <div className="text-[10px] text-[#7f8a81]">{t('maskRect')}</div>
+            <Row>
+              <NumberInput
+                label="X %"
+                value={Math.round(mask.rect.x * 100)}
+                onChange={(value) =>
+                  setLayerMask(element.id, {
+                    rect: { ...mask.rect, x: (value ?? 0) / 100 },
+                  })
+                }
+              />
+              <NumberInput
+                label="Y %"
+                value={Math.round(mask.rect.y * 100)}
+                onChange={(value) =>
+                  setLayerMask(element.id, {
+                    rect: { ...mask.rect, y: (value ?? 0) / 100 },
+                  })
+                }
+              />
+            </Row>
+            <Row>
+              <NumberInput
+                label={`${t('width')} %`}
+                value={Math.round(mask.rect.w * 100)}
+                onChange={(value) =>
+                  setLayerMask(element.id, {
+                    rect: { ...mask.rect, w: (value ?? 5) / 100 },
+                  })
+                }
+              />
+              <NumberInput
+                label={`${t('height')} %`}
+                value={Math.round(mask.rect.h * 100)}
+                onChange={(value) =>
+                  setLayerMask(element.id, {
+                    rect: { ...mask.rect, h: (value ?? 5) / 100 },
+                  })
+                }
+              />
+            </Row>
+
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => resetLayerMaskRect(element.id)}
+                className="term-secondary-button w-auto px-2.5"
+              >
+                <RotateCcw size={12} />
+                {t('maskReset')}
+              </button>
+              <button
+                type="button"
+                onClick={() => maskFileRef.current?.click()}
+                className="term-secondary-button w-auto px-2.5"
+              >
+                <Upload size={12} />
+                {t('maskUpload')}
+              </button>
+            </div>
+
+            <input
+              ref={maskFileRef}
+              data-testid="layer-mask-input"
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) void loadLayerMask(element.id, file)
+                event.target.value = ''
+              }}
+            />
+          </>
+        )}
+      </Section>
+
+      <Section title={t('panel')}>
         <label className="flex items-center justify-between gap-2 text-[11px] text-[#b7c0b7]">
           <span>{t('visible')}</span>
           <input
