@@ -1,0 +1,113 @@
+# AGENTS.md
+
+Guía para agentes que trabajen en TFrame.
+
+## Proyecto
+
+TFrame es un editor de fotografía local que convierte una imagen en un mosaico con efectos por panel, capas, recortes de forma y exportación a GIF, WebM, PNG/WebP y código HTML/CSS o React.
+
+- No hay backend, login ni subida de archivos.
+- Persistencia en IndexedDB.
+- Idioma de interfaz: español e inglés.
+- Comentarios de código en español, solo en partes clave.
+- README por carpeta en español.
+
+## Stack
+
+- React 19 + Vite + TypeScript estricto.
+- TailwindCSS 4.
+- Zustand para el estado global.
+- `@dnd-kit/core` para drag & drop.
+- Canvas 2D + OffscreenCanvas/Web Workers para efectos.
+- IndexedDB con `idb`.
+- Vitest + jsdom + fake-indexeddb para unitarios e integración.
+- Playwright para E2E.
+
+## Comandos
+
+```bash
+pnpm dev
+pnpm build
+pnpm test
+pnpm test:e2e
+pnpm lint
+pnpm format
+pnpm format:check
+```
+
+La primera vez:
+
+```bash
+pnpm install
+pnpm exec playwright install chromium
+```
+
+## Arquitectura
+
+```text
+src/app        bootstrap, rutas y ErrorBoundary
+src/components editor, home y UI compartida
+src/pages      páginas conectadas al router
+src/state      store Zustand + helpers puros
+src/lib        dominio sin React (effects, layout, ascii, export, persistence)
+src/i18n       textos ES/EN
+src/test       tests, fixtures y POM
+```
+
+Flujo principal:
+
+```text
+UI -> store -> lib -> persistence
+```
+
+Reglas de dependencia:
+
+- `lib` no importa componentes ni páginas.
+- `components` puede leer el store y llamar a `lib`.
+- La lógica reutilizable no vive en componentes.
+- Usa imports con alias `@/`.
+
+## Convenciones
+
+- TypeScript estricto; evita `any` y casts innecesarios.
+- Comentarios y JSDoc en español, breves y solo donde aportan contexto.
+- No comentes setters triviales ni código evidente.
+- Textos visibles en `src/i18n/strings.ts` (ES y EN).
+- No añadas textos de usuario hardcodeados en páginas o componentes.
+- Formatea con Prettier antes de terminar.
+- Mantén el comportamiento existente salvo petición explícita.
+
+## Dominio
+
+- Cada capa tiene fuente propia (imagen, color, degradado o vacía), paneles y transformación.
+- Los paneles pueden usar efectos independientes.
+- Los recortes de forma crean dos paneles: forma y área restante.
+- La forma personalizada usa `mask-image` con el alfa de un PNG.
+- Los modos `outside-in` e `inside-out` usan un único efecto y un slider de fade/esparcimiento.
+- El historial agrupa gestos completos mediante transacciones; no guardes cada `pointermove`.
+- Los sliders y colores agrupan su recorrido en un único paso de undo.
+- La persistencia serializa imágenes como data URLs y regenera fondos desde configuración.
+
+## Dónde añadir cosas
+
+- Nuevo efecto: `lib/effects/` + registro + defaults/paletas + controles del inspector.
+- Nueva página: `pages/` + ruta en `app/App.tsx`.
+- Nuevo hook de página: junto a la página (`pages/labs/`).
+- Nuevo helper de dominio: `lib/`.
+- Nuevo helper del store: `state/editor/helpers.ts`.
+- Nuevo campo compartido de UI: `components/ui/`.
+- Nuevo test unitario/integración: junto al módulo (`*.test.ts`).
+- Nuevo E2E: `src/test/*.spec.ts` + POM en `src/test/pom/`.
+
+## Tests
+
+- `pnpm test`: Vitest con jsdom y fake-indexeddb.
+- La persistencia se prueba sin navegador: DB, CRUD, serialización, historial e integración.
+- `pnpm test:e2e`: Playwright con Vite.
+- Antes de cerrar un cambio: `pnpm build`, `pnpm test`, `pnpm lint` y `pnpm test:e2e` si afecta a UI.
+
+## Notas
+
+- No modifiques `src/components/home/` ni la página `/` salvo petición explícita.
+- No reordenes carpetas ni renombres APIs públicas sin actualizar READMEs e imports.
+- Si añades una carpeta nueva, crea su `README.md`.
