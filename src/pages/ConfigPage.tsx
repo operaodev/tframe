@@ -1,52 +1,14 @@
 /** Configuración local y datos exportables. */
-import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, Upload } from 'lucide-react'
 import type { AppConfig } from '@/lib/types'
-import {
-  DEFAULT_CONFIG,
-  exportConfigJson,
-  getConfig,
-  importConfigJson,
-  saveConfig,
-} from '@/lib/persistence/projects'
-import { downloadText } from '@/lib/export/download'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
+import { useConfigPage } from '@/pages/useConfigPage'
 
 export function ConfigPage() {
   const { t } = useI18n()
-  const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG)
-  const [status, setStatus] = useState('')
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    void getConfig().then(setConfig)
-  }, [])
-
-  const update = (patch: Partial<AppConfig>) => {
-    const next = { ...config, ...patch }
-    setConfig(next)
-    void saveConfig(next)
-    if (patch.language) {
-      useEditorStore.getState().setLanguage(patch.language)
-    }
-    setStatus(t('saved'))
-    window.setTimeout(() => setStatus(''), 1200)
-  }
-
-  const importConfig = async (file: File | undefined) => {
-    if (!file) return
-    try {
-      const next = await importConfigJson(await file.text())
-      setConfig(next)
-      useEditorStore.getState().setLanguage(next.language)
-      setStatus(t('configImported'))
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : t('importError'))
-    }
-    window.setTimeout(() => setStatus(''), 2600)
-  }
+  const { config, status, fileRef, update, exportConfig, openImport, onFileChange } =
+    useConfigPage()
 
   return (
     <div className="min-h-dvh bg-[#080a09] px-5 py-10 text-[#f0f2ea]">
@@ -68,13 +30,7 @@ export function ConfigPage() {
             <button
               type="button"
               data-testid="config-export"
-              onClick={() =>
-                downloadText(
-                  exportConfigJson(config),
-                  'tframe-config.json',
-                  'application/json',
-                )
-              }
+              onClick={exportConfig}
               className="term-topbar-button"
             >
               <Download size={14} />
@@ -83,7 +39,7 @@ export function ConfigPage() {
             <button
               type="button"
               data-testid="config-import"
-              onClick={() => fileRef.current?.click()}
+              onClick={openImport}
               className="term-topbar-button"
             >
               <Upload size={14} />
@@ -166,10 +122,7 @@ export function ConfigPage() {
           accept="application/json,.json"
           className="hidden"
           data-testid="config-import-input"
-          onChange={(event) => {
-            void importConfig(event.target.files?.[0])
-            event.target.value = ''
-          }}
+          onChange={onFileChange}
         />
       </div>
     </div>

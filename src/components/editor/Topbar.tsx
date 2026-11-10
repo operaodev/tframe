@@ -1,5 +1,4 @@
 /** Barra superior: historial, proyecto, idioma y exportación. */
-import { useRef } from 'react'
 import {
   Download,
   Frame,
@@ -11,25 +10,28 @@ import {
   Upload,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
-import { redo, undo } from '@/lib/persistence/history'
+import { useTopbar } from '@/components/editor/hooks/useTopbar'
 
 export function Topbar() {
-  const { t, language, setLanguage } = useI18n()
-  const selectedLayer = useEditorStore((state) =>
-    state.layers.find((layer) => layer.id === state.selectedLayerId),
-  )
-  const projectName = useEditorStore((state) => state.projectName)
-  const canUndo = useEditorStore((state) => state.canUndo)
-  const canRedo = useEditorStore((state) => state.canRedo)
-  const hasSource = useEditorStore((state) => state.layers.some((layer) => layer.source))
-  const loadImage = useEditorStore((state) => state.loadImage)
-  const setExportOpen = useEditorStore((state) => state.setExportOpen)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const sourceName =
-    selectedLayer?.source?.name ?? (selectedLayer?.source ? t('background') : null)
-  const hasLayerSource = Boolean(selectedLayer?.source)
+  const { t } = useI18n()
+  const {
+    language,
+    setLanguage,
+    projectName,
+    sourceName,
+    hasLayerSource,
+    hasSource,
+    canUndo,
+    canRedo,
+    fileInputRef,
+    undo,
+    redo,
+    saveVersion,
+    openFilePicker,
+    openExport,
+    onFileChange,
+  } = useTopbar()
 
   return (
     <header
@@ -62,7 +64,7 @@ export function Topbar() {
         <button
           type="button"
           data-testid="undo-button"
-          onClick={() => undo()}
+          onClick={undo}
           disabled={!canUndo}
           title={t('undo')}
           aria-label={t('undo')}
@@ -73,7 +75,7 @@ export function Topbar() {
         <button
           type="button"
           data-testid="redo-button"
-          onClick={() => redo()}
+          onClick={redo}
           disabled={!canRedo}
           title={t('redo')}
           aria-label={t('redo')}
@@ -84,7 +86,7 @@ export function Topbar() {
         <button
           type="button"
           data-testid="save-version"
-          onClick={() => window.dispatchEvent(new Event('tframe:save-version'))}
+          onClick={saveVersion}
           title={t('saveVersion')}
           aria-label={t('saveVersion')}
           className="term-topbar-button"
@@ -102,7 +104,7 @@ export function Topbar() {
         <button
           type="button"
           data-testid="upload-button"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={openFilePicker}
           className="term-topbar-button"
         >
           <Upload size={14} />
@@ -134,7 +136,7 @@ export function Topbar() {
         <button
           type="button"
           data-testid="export-button"
-          onClick={() => setExportOpen(true)}
+          onClick={openExport}
           disabled={!hasSource}
           className="inline-flex items-center gap-2 rounded border border-[#c8ff4d]/60 bg-[#c8ff4d]/15 px-3 py-1.5 text-xs font-medium text-[#eef7db] transition hover:bg-[#c8ff4d]/25 disabled:cursor-not-allowed disabled:opacity-30"
           title={!hasSource ? t('chooseImageFirst') : t('export')}
@@ -150,11 +152,7 @@ export function Topbar() {
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) void loadImage(file).catch(() => undefined)
-          event.target.value = ''
-        }}
+        onChange={onFileChange}
       />
     </header>
   )

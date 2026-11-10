@@ -1,9 +1,6 @@
 /** Inspector del panel activo y sus efectos. */
-import { useState } from 'react'
 import { ArrowLeft, Dices, Eraser, Power, RotateCcw } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
-import type { MessageKey } from '@/i18n/strings'
 import {
   ColorField,
   NumberField,
@@ -21,46 +18,47 @@ import {
   DEFAULT_LED_PARAMS,
   DEFAULT_PIXEL_SORT_PARAMS,
   DEFAULT_THERMAL_PARAMS,
-  defaultColumnsFor,
-  defaultPaletteForEffect,
-  paletteColorsForEffect,
-  palettesForEffect,
 } from '@/lib/ascii/presets'
-import { EFFECT_DEFINITIONS } from '@/lib/effects/registry'
-import type {
-  BrickParams,
-  BrickShape,
-  CrtParams,
-  EffectId,
-  EffectParams,
-  GlassParams,
-  LedParams,
-  PixelSortParams,
-  SortDirection,
-  TerminalEffect,
-  ThermalParams,
-} from '@/lib/types'
+import type { BrickShape, EffectId, SortDirection } from '@/lib/types'
+import { useEffectInspector } from '@/components/editor/hooks/useEffectInspector'
 
 export function EffectInspector() {
   const { t } = useI18n()
-  const layer = useEditorStore((state) =>
-    state.layers.find((item) => item.id === state.selectedLayerId),
-  )
-  const selectedPaneId = useEditorStore((state) => state.selectedPaneId)
-  const selectLayer = useEditorStore((state) => state.selectLayer)
-  const updateEffect = useEditorStore((state) => state.updateEffect)
-  const setPaneFilter = useEditorStore((state) => state.setPaneFilter)
-  const setEffectSeed = useEditorStore((state) => state.setEffectSeed)
-  const setPaneOpacity = useEditorStore((state) => state.setPaneOpacity)
-  const applyPresetToPane = useEditorStore((state) => state.applyPresetToPane)
-  const resetPaneSettings = useEditorStore((state) => state.resetPaneSettings)
-  const clearPane = useEditorStore((state) => state.clearPane)
-  const [seedValue, setSeedValue] = useState('')
-  const [seedFocused, setSeedFocused] = useState(false)
-
-  const visiblePanes = layer ? layer.panes.slice(0, layer.layout.count) : []
-  const paneIndex = visiblePanes.findIndex((item) => item.id === selectedPaneId)
-  const pane = paneIndex >= 0 ? visiblePanes[paneIndex] : null
+  const inspector = useEffectInspector()
+  const {
+    layer,
+    pane,
+    effect,
+    panelLabel,
+    filterName,
+    seedText,
+    commitSeed,
+    onSeedFocus,
+    onSeedChange,
+    onSeedKeyDown,
+    patch,
+    patchParams,
+    sortParams,
+    brickParams,
+    ledParams,
+    glassParams,
+    thermalParams,
+    crtParams,
+    palettes,
+    defaultPalette,
+    referenceColors,
+    hasPalettes,
+    colorFields,
+    paletteIsDefault,
+    defaultColumns,
+    selectLayer,
+    setPaneFilter,
+    setEffectSeed,
+    setPaneOpacity,
+    applyPresetToPane,
+    resetPaneSettings,
+    clearPane,
+  } = inspector
 
   if (!pane) {
     return (
@@ -73,11 +71,6 @@ export function EffectInspector() {
     )
   }
 
-  const effect = pane.effect
-  const panelLabel = `${t('panel')} ${paneIndex + 1}`
-  const filterName = effect
-    ? t(EFFECT_DEFINITIONS[effect.filter].labelKey as MessageKey)
-    : t('emptyPanel')
   const filterSelect = (
     <label className="block">
       <span className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#7f8a81]">
@@ -182,75 +175,6 @@ export function EffectInspector() {
         </div>
       </div>
     )
-  }
-
-  const patch = (value: Partial<TerminalEffect>) => updateEffect(pane.id, value)
-  const sortParams: PixelSortParams = {
-    ...DEFAULT_PIXEL_SORT_PARAMS,
-    ...(effect.params as Partial<PixelSortParams>),
-  }
-  const brickParams: BrickParams = {
-    ...DEFAULT_BRICK_PARAMS,
-    ...(effect.params as Partial<BrickParams>),
-  }
-  const ledParams: LedParams = {
-    ...DEFAULT_LED_PARAMS,
-    ...(effect.params as Partial<LedParams>),
-  }
-  const glassParams: GlassParams = {
-    ...DEFAULT_GLASS_PARAMS,
-    ...(effect.params as Partial<GlassParams>),
-  }
-  const thermalParams: ThermalParams = {
-    ...DEFAULT_THERMAL_PARAMS,
-    ...(effect.params as Partial<ThermalParams>),
-  }
-  const crtParams: CrtParams = {
-    ...DEFAULT_CRT_PARAMS,
-    ...(effect.params as Partial<CrtParams>),
-  }
-  const patchParams = (value: EffectParams) =>
-    patch({ params: { ...effect.params, ...value } })
-
-  const palettes = palettesForEffect(effect.filter)
-  const defaultPalette = defaultPaletteForEffect(effect.filter)
-  const activePalette =
-    palettes.find((palette) => palette.id === effect.preset) ?? defaultPalette
-  const referenceColors = activePalette
-    ? {
-        fg: activePalette.fg,
-        bg: activePalette.bg,
-        accent: activePalette.accent,
-      }
-    : paletteColorsForEffect(effect.filter)
-  const hasPalettes = palettes.length > 0
-  const colorFields: Array<'fg' | 'bg' | 'accent'> =
-    effect.filter === 'bricks'
-      ? ['bg']
-      : effect.filter === 'pixelsort' ||
-          effect.filter === 'glass' ||
-          effect.filter === 'thermal' ||
-          effect.filter === 'crt'
-        ? []
-        : ['fg', 'bg', 'accent']
-
-  const paletteIsDefault =
-    !defaultPalette ||
-    (effect.preset === defaultPalette.id &&
-      effect.fg === defaultPalette.fg &&
-      effect.bg === defaultPalette.bg &&
-      effect.accent === defaultPalette.accent)
-
-  const defaultColumns = defaultColumnsFor(effect.filter)
-
-  const commitSeed = () => {
-    const parsed = Number(seedValue.trim())
-    if (Number.isFinite(parsed)) {
-      patch({ seed: Math.max(0, Math.round(parsed)) >>> 0 })
-    } else {
-      setSeedValue(String(effect.seed))
-    }
-    setSeedFocused(false)
   }
 
   return (
@@ -905,22 +829,11 @@ export function EffectInspector() {
             data-testid="seed-input"
             type="text"
             inputMode="numeric"
-            value={seedFocused ? seedValue : String(effect.seed)}
-            onChange={(event) => setSeedValue(event.target.value)}
-            onFocus={(event) => {
-              setSeedFocused(true)
-              setSeedValue(String(effect.seed))
-              event.currentTarget.select()
-            }}
+            value={seedText}
+            onChange={onSeedChange}
+            onFocus={onSeedFocus}
             onBlur={commitSeed}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.blur()
-              if (event.key === 'Escape') {
-                setSeedValue(String(effect.seed))
-                setSeedFocused(false)
-                event.currentTarget.blur()
-              }
-            }}
+            onKeyDown={onSeedKeyDown}
             className="term-input min-w-0 flex-1 font-mono text-[11px]"
           />
           <button

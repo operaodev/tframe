@@ -1,12 +1,14 @@
 /** Inspector de la capa seleccionada: fuente, fondo CSS, división y máscara. */
-import { useRef, useState } from 'react'
 import { ImagePlus, Palette, Opacity, RotateCcw } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
-import { DEFAULT_BACKGROUND } from '@/lib/background'
 import { BackgroundEditor } from '@/components/editor/BackgroundEditor'
 import { LayerMaskPanel } from '@/components/editor/LayerMaskPanel'
 import type { BackgroundRepeat, BackgroundSize, LayerState } from '@/lib/types'
+import { useLayerInspector } from '@/components/editor/hooks/useLayerInspector'
+import {
+  useDimensionDraft,
+  useNumericDraft,
+} from '@/components/editor/hooks/useDraftInput'
 
 function SelectInput({
   label,
@@ -53,8 +55,7 @@ function NumberInput({
   testId: string
   onReset?: () => void
 }) {
-  const [draft, setDraft] = useState(String(Math.round(value)))
-  const [focused, setFocused] = useState(false)
+  const draft = useNumericDraft(value, onChange)
   return (
     <label className="block">
       <span className="mb-1 block text-[10px] text-[#7f8a81]">{label}</span>
@@ -63,21 +64,11 @@ function NumberInput({
           data-testid={testId}
           type="text"
           inputMode="numeric"
-          value={focused ? draft : String(Math.round(value))}
-          onFocus={(event) => {
-            setFocused(true)
-            setDraft(String(Math.round(value)))
-            event.currentTarget.select()
-          }}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => {
-            const parsed = Number(draft)
-            if (Number.isFinite(parsed)) onChange(parsed)
-            setFocused(false)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur()
-          }}
+          value={draft.text}
+          onFocus={draft.onFocus}
+          onChange={draft.onChange}
+          onBlur={draft.onBlur}
+          onKeyDown={draft.onKeyDown}
           className="term-input min-w-0 flex-1 font-mono text-[11px]"
         />
         {onReset && (
@@ -115,21 +106,7 @@ function DimensionInput({
   onReset: () => void
   testId: string
 }) {
-  const display = (pixels: number) =>
-    unit === '%'
-      ? String(Math.round((pixels / Math.max(1, total)) * 100))
-      : String(Math.round(pixels))
-  const [draft, setDraft] = useState(() => display(value))
-  const [focused, setFocused] = useState(false)
-
-  const commit = () => {
-    const parsed = Number(draft)
-    if (Number.isFinite(parsed)) {
-      onChange(unit === '%' ? (parsed / 100) * total : parsed)
-    }
-    setFocused(false)
-  }
-
+  const draft = useDimensionDraft(value, total, unit, onChange)
   return (
     <label className="block">
       <span className="mb-1 block text-[10px] text-[#7f8a81]">{label}</span>
@@ -138,17 +115,11 @@ function DimensionInput({
           data-testid={testId}
           type="text"
           inputMode="numeric"
-          value={focused ? draft : display(value)}
-          onFocus={(event) => {
-            setFocused(true)
-            setDraft(display(value))
-            event.currentTarget.select()
-          }}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur()
-          }}
+          value={draft.text}
+          onFocus={draft.onFocus}
+          onChange={draft.onChange}
+          onBlur={draft.onBlur}
+          onKeyDown={draft.onKeyDown}
           className="term-input min-w-0 flex-1 font-mono text-[11px]"
         />
         <select
@@ -178,60 +149,20 @@ function DimensionInput({
 
 export function LayerInspector({ layer }: { layer: LayerState }) {
   const { t } = useI18n()
-  const setLayerName = useEditorStore((state) => state.setLayerName)
-  const setLayerOpacity = useEditorStore((state) => state.setLayerOpacity)
-  const setLayerTransform = useEditorStore((state) => state.setLayerTransform)
-  const setLayerBackgroundOpacity = useEditorStore(
-    (state) => state.setLayerBackgroundOpacity,
-  )
-  const clearLayerSource = useEditorStore((state) => state.clearLayerSource)
-  const setLayerBackgroundCss = useEditorStore((state) => state.setLayerBackgroundCss)
-  const loadImage = useEditorStore((state) => state.loadImage)
-  const setBackground = useEditorStore((state) => state.setBackground)
-  const canvas = useEditorStore((state) => state.canvas)
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  const sourceAspect = layer.source
-    ? layer.source.width / Math.max(1, layer.source.height)
-    : layer.width / Math.max(1, layer.height)
-
-  const useColorBackground = () =>
-    void setBackground(
-      {
-        ...(layer.source?.background ?? DEFAULT_BACKGROUND),
-        kind: 'color',
-      },
-      layer.id,
-    )
-
-  const useGradientBackground = () =>
-    void setBackground(
-      {
-        ...(layer.source?.background ?? DEFAULT_BACKGROUND),
-        kind: 'gradient',
-      },
-      layer.id,
-    )
-
-  const setSize = (patch: { width?: number; height?: number }) => {
-    if (layer.lockAspect) {
-      if (patch.width) {
-        setLayerTransform(layer.id, {
-          width: patch.width,
-          height: patch.width / sourceAspect,
-        })
-        return
-      }
-      if (patch.height) {
-        setLayerTransform(layer.id, {
-          height: patch.height,
-          width: patch.height * sourceAspect,
-        })
-        return
-      }
-    }
-    setLayerTransform(layer.id, patch)
-  }
+  const {
+    canvas,
+    fileRef,
+    setLayerName,
+    setLayerOpacity,
+    setLayerTransform,
+    setLayerBackgroundOpacity,
+    setLayerBackgroundCss,
+    clearLayerSource,
+    loadImage,
+    useColorBackground,
+    useGradientBackground,
+    setSize,
+  } = useLayerInspector(layer)
 
   return (
     <div data-testid="layer-inspector" className="flex flex-col gap-5">

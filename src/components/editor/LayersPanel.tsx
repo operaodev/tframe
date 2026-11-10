@@ -1,5 +1,4 @@
 /** Lista de capas y acciones de apilado. */
-import { useRef, useState } from 'react'
 import {
   Copy,
   Eye,
@@ -11,9 +10,9 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
 import type { LayerSource, LayerState } from '@/lib/types'
+import { useLayersPanel } from '@/components/editor/hooks/useLayersPanel'
 
 function sourceBackground(source: LayerSource): string {
   if (source.kind === 'image') return '#0b0e0c'
@@ -56,20 +55,25 @@ function LayerThumbnail({ layer }: { layer: LayerState }) {
 
 export function LayersPanel() {
   const { t } = useI18n()
-  const layers = useEditorStore((state) => state.layers)
-  const selectedLayerId = useEditorStore((state) => state.selectedLayerId)
-  const selectLayer = useEditorStore((state) => state.selectLayer)
-  const addLayer = useEditorStore((state) => state.addLayer)
-  const addImageLayer = useEditorStore((state) => state.addImageLayer)
-  const duplicateLayer = useEditorStore((state) => state.duplicateLayer)
-  const removeLayer = useEditorStore((state) => state.removeLayer)
-  const reorderLayer = useEditorStore((state) => state.reorderLayer)
-  const setLayerVisible = useEditorStore((state) => state.setLayerVisible)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [dragLayerId, setDragLayerId] = useState<string | null>(null)
-  const [overLayerId, setOverLayerId] = useState<string | null>(null)
-
-  const visualLayers = [...layers].reverse()
+  const {
+    layers,
+    visualLayers,
+    selectedLayerId,
+    dragLayerId,
+    overLayerId,
+    fileRef,
+    selectLayer,
+    addLayer,
+    duplicateLayer,
+    removeLayer,
+    setLayerVisible,
+    onDragStart,
+    onDragOver,
+    onDragLeave,
+    onDrop,
+    onDragEnd,
+    onFileChange,
+  } = useLayersPanel()
 
   return (
     <section data-testid="layers-panel" className="flex flex-col gap-2">
@@ -130,32 +134,11 @@ export function LayersPanel() {
               key={layer.id}
               data-testid={`layer-row-${visualIndex}`}
               draggable
-              onDragStart={(event) => {
-                setDragLayerId(layer.id)
-                event.dataTransfer.effectAllowed = 'move'
-                event.dataTransfer.setData('text/plain', layer.id)
-              }}
-              onDragOver={(event) => {
-                event.preventDefault()
-                event.dataTransfer.dropEffect = 'move'
-                if (layer.id !== dragLayerId) setOverLayerId(layer.id)
-              }}
-              onDragLeave={() => {
-                setOverLayerId((current) => (current === layer.id ? null : current))
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                const sourceId = event.dataTransfer.getData('text/plain') || dragLayerId
-                if (sourceId && sourceId !== layer.id) {
-                  reorderLayer(sourceId, layer.id)
-                }
-                setDragLayerId(null)
-                setOverLayerId(null)
-              }}
-              onDragEnd={() => {
-                setDragLayerId(null)
-                setOverLayerId(null)
-              }}
+              onDragStart={(event) => onDragStart(event, layer)}
+              onDragOver={(event) => onDragOver(event, layer)}
+              onDragLeave={() => onDragLeave(layer)}
+              onDrop={(event) => onDrop(event, layer)}
+              onDragEnd={onDragEnd}
               onClick={() => selectLayer(layer.id)}
               className={`group flex cursor-grab items-center gap-2 rounded-lg border p-1.5 transition active:cursor-grabbing ${
                 selected
@@ -237,11 +220,7 @@ export function LayersPanel() {
         accept="image/*"
         className="hidden"
         data-testid="layer-image-input"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) void addImageLayer(file)
-          event.target.value = ''
-        }}
+        onChange={onFileChange}
       />
     </section>
   )

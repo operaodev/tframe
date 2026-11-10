@@ -1,13 +1,10 @@
 import { Pause, Play } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
+import { usePlaybackPanel } from '@/components/editor/hooks/usePlaybackPanel'
 
 export function PlaybackPanel() {
   const { t } = useI18n()
-  const playing = useEditorStore((state) => state.playing)
-  const setPlaying = useEditorStore((state) => state.setPlaying)
-  const fps = useEditorStore((state) => state.fps)
-  const setFps = useEditorStore((state) => state.setFps)
+  const { playing, fps, toggle, setFps } = usePlaybackPanel()
 
   return (
     <section
@@ -18,7 +15,7 @@ export function PlaybackPanel() {
         <button
           type="button"
           data-testid="playback-toggle"
-          onClick={() => setPlaying(!playing)}
+          onClick={toggle}
           aria-pressed={playing}
           aria-label={playing ? t('pause') : t('play')}
           title={playing ? t('pause') : t('play')}

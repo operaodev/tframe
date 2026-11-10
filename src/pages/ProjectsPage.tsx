@@ -1,5 +1,4 @@
 /** Gestor local de proyectos y versiones. */
-import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ChevronDown,
@@ -11,22 +10,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import {
-  createVersion,
-  deleteProject,
-  deleteVersion,
-  exportAllProjectsJson,
-  exportProjectJson,
-  importProjectsJson,
-  listProjects,
-  listVersions,
-  saveProject,
-} from '@/lib/persistence/projects'
-import { downloadText } from '@/lib/export/download'
-import type { ProjectRecord, ProjectVersion } from '@/lib/types'
 import { useI18n } from '@/i18n/useI18n'
-
-type ProjectSummary = ProjectRecord & { versionCount: number }
+import { useProjectsPage } from '@/pages/useProjectsPage'
 
 function formatDate(value: number): string {
   return new Date(value).toLocaleString()
@@ -34,75 +19,24 @@ function formatDate(value: number): string {
 
 export function ProjectsPage() {
   const { t } = useI18n()
-  const [projects, setProjects] = useState<ProjectSummary[]>([])
-  const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [versions, setVersions] = useState<ProjectVersion[]>([])
-  const [status, setStatus] = useState('')
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  const load = async () => {
-    setProjects(await listProjects())
-  }
-
-  useEffect(() => {
-    let cancelled = false
-    void listProjects().then((next) => {
-      if (!cancelled) setProjects(next)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const loadVersions = async (projectId: string) => {
-    setVersions(await listVersions(projectId))
-  }
-
-  const toggleExpanded = (projectId: string) => {
-    if (expandedId === projectId) {
-      setExpandedId(null)
-      setVersions([])
-    } else {
-      setExpandedId(projectId)
-      void loadVersions(projectId)
-    }
-  }
-
-  const handleImport = async (file: File | undefined) => {
-    if (!file) return
-    try {
-      const imported = await importProjectsJson(await file.text())
-      await load()
-      setStatus(`${imported.length} ${t('projectsImportedSuffix')}`)
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : t('importError'))
-    }
-    window.setTimeout(() => setStatus(''), 2600)
-  }
-
-  const createManualVersion = async (project: ProjectSummary) => {
-    const label = window.prompt(t('versionNamePrompt'), t('versionDefault'))
-    if (!label) return
-    await createVersion(project.id, label, project.document)
-    await loadVersions(project.id)
-    await load()
-    setStatus(t('versionSaved'))
-  }
-
-  const restoreVersion = async (project: ProjectSummary, version: ProjectVersion) => {
-    if (!window.confirm(t('restoreVersionConfirm'))) return
-    await createVersion(project.id, t('versionBeforeRestore'), project.document)
-    await saveProject({
-      ...project,
-      document: version.document,
-      updatedAt: Date.now(),
-    })
-    await load()
-    await loadVersions(project.id)
-    setStatus(t('versionRestored'))
-  }
-
-  const total = useMemo(() => projects.length, [projects])
+  const {
+    projects,
+    expandedId,
+    versions,
+    status,
+    fileRef,
+    total,
+    openImport,
+    onFileChange,
+    toggleExpanded,
+    createManualVersion,
+    restoreVersion,
+    renameProject,
+    removeProject,
+    removeVersion,
+    exportAll,
+    exportProject,
+  } = useProjectsPage()
 
   return (
     <div className="min-h-dvh bg-[#080a09] px-5 py-10 text-[#f0f2ea]">
@@ -130,7 +64,7 @@ export function ProjectsPage() {
             <button
               type="button"
               data-testid="projects-import"
-              onClick={() => fileRef.current?.click()}
+              onClick={openImport}
               className="term-topbar-button"
             >
               <Upload size={14} />
@@ -139,13 +73,7 @@ export function ProjectsPage() {
             <button
               type="button"
               data-testid="projects-export-all"
-              onClick={() =>
-                downloadText(
-                  exportAllProjectsJson(projects),
-                  'tframe-projects.json',
-                  'application/json',
-                )
-              }
+              onClick={exportAll}
               disabled={projects.length === 0}
               className="term-topbar-button"
             >
@@ -213,17 +141,7 @@ export function ProjectsPage() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          const name = window.prompt(t('projectNamePrompt'), project.name)
-                          if (name) {
-                            void saveProject({
-                              ...project,
-                              name,
-                              document: { ...project.document, name },
-                              updatedAt: Date.now(),
-                            }).then(load)
-                          }
-                        }}
+                        onClick={() => renameProject(project)}
                         className="term-secondary-button w-auto px-3"
                       >
                         {t('rename')}
@@ -245,13 +163,7 @@ export function ProjectsPage() {
                       </Link>
                       <button
                         type="button"
-                        onClick={() =>
-                          downloadText(
-                            exportProjectJson(project),
-                            `${project.name || 'tframe'}.tframe.json`,
-                            'application/json',
-                          )
-                        }
+                        onClick={() => exportProject(project)}
                         className="term-icon-button"
                         aria-label={t('exportProject')}
                       >
@@ -259,11 +171,7 @@ export function ProjectsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(t('deleteProjectConfirm'))) {
-                            void deleteProject(project.id).then(load)
-                          }
-                        }}
+                        onClick={() => removeProject(project)}
                         className="term-icon-button text-[#e18b8b]"
                         aria-label={t('deleteProject')}
                       >
@@ -303,11 +211,7 @@ export function ProjectsPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  void deleteVersion(version.id).then(() =>
-                                    loadVersions(project.id),
-                                  )
-                                }
+                                onClick={() => removeVersion(project, version)}
                                 className="flex h-6 w-6 items-center justify-center rounded text-[#e18b8b] hover:bg-[#e18b8b]/10"
                                 aria-label={t('deleteVersion')}
                               >
@@ -331,10 +235,7 @@ export function ProjectsPage() {
           accept="application/json,.json"
           className="hidden"
           data-testid="projects-import-input"
-          onChange={(event) => {
-            void handleImport(event.target.files?.[0])
-            event.target.value = ''
-          }}
+          onChange={onFileChange}
         />
       </div>
     </div>

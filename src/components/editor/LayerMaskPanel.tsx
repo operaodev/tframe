@@ -1,11 +1,9 @@
 /** Controles de la máscara de capa: forma, PNG o degradado from/via/to. */
-import { useRef, useState } from 'react'
-import { Circle, Heart, RotateCcw, Star, Triangle, Upload } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
+import { RotateCcw, Upload } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { NumberField, Section } from '@/components/ui/inspector-fields'
-import type { LayerMask, LayerMaskKind, LayerMaskMode, ShapeKind } from '@/lib/types'
+import type { LayerMask, LayerMaskMode } from '@/lib/types'
+import { useLayerMaskPanel } from '@/components/editor/hooks/useLayerMaskPanel'
 
 function PercentInput({
   label,
@@ -45,27 +43,8 @@ function buttonClass(active: boolean): string {
 
 export function LayerMaskPanel({ layerId, mask }: { layerId: string; mask: LayerMask }) {
   const { t } = useI18n()
-  const setLayerMask = useEditorStore((state) => state.setLayerMask)
-  const resetLayerMask = useEditorStore((state) => state.resetLayerMask)
-  const loadLayerMask = useEditorStore((state) => state.loadLayerMask)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const shapes: Array<{
-    kind: Exclude<ShapeKind, 'custom'>
-    Icon: LucideIcon
-    label: string
-  }> = [
-    { kind: 'circle', Icon: Circle, label: t('shapeCircle') },
-    { kind: 'star', Icon: Star, label: t('shapeStar') },
-    { kind: 'triangle', Icon: Triangle, label: t('shapeTriangle') },
-    { kind: 'heart', Icon: Heart, label: t('shapeHeart') },
-  ]
-
-  const setKind = (kind: LayerMaskKind) => {
-    setLayerMask(layerId, { kind })
-    if (kind === 'custom' && !mask.customMask) fileRef.current?.click()
-  }
+  const { shapes, fileRef, error, setKind, setLayerMask, resetLayerMask, onFileChange } =
+    useLayerMaskPanel(layerId, mask)
 
   return (
     <Section
@@ -298,15 +277,7 @@ export function LayerMaskPanel({ layerId, mask }: { layerId: string; mask: Layer
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) {
-            void loadLayerMask(layerId, file)
-              .then(() => setError(null))
-              .catch(() => setError(t('shapeImageError')))
-          }
-          event.target.value = ''
-        }}
+        onChange={onFileChange}
       />
     </Section>
   )

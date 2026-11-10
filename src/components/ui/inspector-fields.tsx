@@ -1,35 +1,10 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
+import { useColorField, useNumberField } from '@/components/ui/hooks/useInspectorFields'
+import type { NumberFormat } from '@/components/ui/hooks/useInspectorFields'
 
-export type NumberFormat = 'int' | 'decimal' | 'percent'
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value))
-}
-
-function formatNumber(value: number, format: NumberFormat): string {
-  if (format === 'percent') return `${Math.round(value * 100)}%`
-  if (format === 'int') return String(Math.round(value))
-  return String(Number(value.toFixed(2)))
-}
-
-function parseNumber(value: string, format: NumberFormat): number | null {
-  const raw = value.trim().replace(',', '.')
-  if (!raw) return null
-  const cleaned = raw.replace('%', '')
-  const parsed = Number(cleaned)
-  if (!Number.isFinite(parsed)) return null
-  if (format === 'percent') {
-    return raw.includes('%') || parsed > 1 ? parsed / 100 : parsed
-  }
-  return parsed
-}
-
-function isSameValue(value: number, defaultValue: number): boolean {
-  return Math.abs(value - defaultValue) < 1e-9
-}
+export type { NumberFormat }
 
 /** Bloque visual reutilizable para agrupar controles del inspector. */
 export function Section({
@@ -105,21 +80,14 @@ export function NumberField({
   onChange: (value: number) => void
   testId?: string
 }) {
-  const [draft, setDraft] = useState(() => formatNumber(value, format))
-  const [focused, setFocused] = useState(false)
-
-  const commit = () => {
-    const parsed = parseNumber(draft, format)
-    if (parsed === null) {
-      setDraft(formatNumber(value, format))
-      setFocused(false)
-      return
-    }
-    const next = clamp(parsed, min, max)
-    onChange(next)
-    setDraft(formatNumber(next, format))
-    setFocused(false)
-  }
+  const field = useNumberField({
+    value,
+    min,
+    max,
+    defaultValue,
+    format,
+    onChange,
+  })
 
   return (
     <div>
@@ -130,23 +98,11 @@ export function NumberField({
             data-testid={testId ? `${testId}-value` : undefined}
             type="text"
             inputMode="decimal"
-            value={focused ? draft : formatNumber(value, format)}
-            onChange={(event) => setDraft(event.target.value)}
-            onFocus={(event) => {
-              setFocused(true)
-              setDraft(formatNumber(value, format))
-              event.currentTarget.select()
-            }}
-            onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.currentTarget.blur()
-              } else if (event.key === 'Escape') {
-                setDraft(formatNumber(value, format))
-                setFocused(false)
-                event.currentTarget.blur()
-              }
-            }}
+            value={field.text}
+            onChange={field.onChange}
+            onFocus={field.onFocus}
+            onBlur={field.onBlur}
+            onKeyDown={field.onKeyDown}
             aria-label={label}
             className="term-input w-14 px-1.5 py-1 text-right font-mono text-[10px]"
           />
@@ -154,7 +110,7 @@ export function NumberField({
             label={label}
             testId={testId ? `${testId}-reset` : undefined}
             onClick={() => onChange(defaultValue)}
-            disabled={isSameValue(value, defaultValue)}
+            disabled={field.isDefault}
           />
         </div>
       </div>
@@ -262,12 +218,6 @@ export function SelectField<T extends string>({
   )
 }
 
-function normalizeHex(value: string): string | null {
-  const clean = value.trim().replace(/^#/, '')
-  if (!/^[0-9a-f]{6}$/i.test(clean)) return null
-  return `#${clean.toLowerCase()}`
-}
-
 /** Campo de color con entrada hexadecimal, selector nativo y reset. */
 export function ColorField({
   label,
@@ -282,19 +232,7 @@ export function ColorField({
   onChange: (value: string) => void
   testId?: string
 }) {
-  const [draft, setDraft] = useState(value)
-  const [focused, setFocused] = useState(false)
-
-  const commit = () => {
-    const next = normalizeHex(draft)
-    if (next) {
-      onChange(next)
-      setDraft(next)
-    } else {
-      setDraft(value)
-    }
-    setFocused(false)
-  }
+  const field = useColorField({ value, defaultValue, onChange })
 
   return (
     <div className="flex items-center justify-between gap-2">
@@ -303,22 +241,11 @@ export function ColorField({
         <input
           data-testid={testId ? `${testId}-text` : undefined}
           type="text"
-          value={focused ? draft : value}
-          onChange={(event) => setDraft(event.target.value)}
-          onFocus={(event) => {
-            setFocused(true)
-            setDraft(value)
-            event.currentTarget.select()
-          }}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur()
-            if (event.key === 'Escape') {
-              setDraft(value)
-              setFocused(false)
-              event.currentTarget.blur()
-            }
-          }}
+          value={field.text}
+          onChange={field.onChange}
+          onFocus={field.onFocus}
+          onBlur={field.onBlur}
+          onKeyDown={field.onKeyDown}
           aria-label={label}
           className="term-input w-[76px] px-1.5 py-1 text-right font-mono text-[10px] uppercase"
         />
@@ -327,10 +254,7 @@ export function ColorField({
             data-testid={testId}
             type="color"
             value={value}
-            onChange={(event) => {
-              onChange(event.target.value)
-              setDraft(event.target.value)
-            }}
+            onChange={field.onColorChange}
             className="absolute -inset-2 h-12 w-14 cursor-pointer border-0 bg-transparent p-0"
           />
         </span>
@@ -338,7 +262,7 @@ export function ColorField({
           label={label}
           testId={testId ? `${testId}-reset` : undefined}
           onClick={() => onChange(defaultValue)}
-          disabled={value.toLowerCase() === defaultValue.toLowerCase()}
+          disabled={field.isDefault}
         />
       </span>
     </div>

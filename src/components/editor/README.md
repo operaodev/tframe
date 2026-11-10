@@ -19,3 +19,4 @@ Interfaz del editor.
 - `PlaybackPanel.tsx`: reproducción y FPS.
 - `BackgroundEditor.tsx`: color/degradado inline para frame o capa.
 - `inspector/`: subcomponentes del inspector.
+- `hooks/`: hooks de lógica de los componentes del editor.

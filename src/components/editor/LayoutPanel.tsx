@@ -7,26 +7,27 @@ import {
   Rows2,
   Slash,
 } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
-import { MAX_PANES, MIN_FRACTION, equalCuts } from '@/lib/layout/layout'
+import { MIN_FRACTION } from '@/lib/layout/layout'
+import { useLayoutPanel } from '@/components/editor/hooks/useLayoutPanel'
 
 export function LayoutPanel() {
   const { t } = useI18n()
-  const layer = useEditorStore((state) =>
-    state.layers.find((item) => item.id === state.selectedLayerId),
-  )
-  const setPaneCount = useEditorStore((state) => state.setPaneCount)
-  const setOrientation = useEditorStore((state) => state.setOrientation)
-  const setDiagonalDirection = useEditorStore((state) => state.setDiagonalDirection)
-  const updateCut = useEditorStore((state) => state.updateCut)
-  const resetDistribution = useEditorStore((state) => state.resetDistribution)
+  const {
+    layer,
+    layout,
+    counts,
+    isDiagonal,
+    hasCuts,
+    defaultCutFor,
+    setPaneCount,
+    setOrientation,
+    setDiagonalDirection,
+    updateCut,
+    resetDistribution,
+  } = useLayoutPanel()
 
-  if (!layer) return null
-  const layout = layer.layout
-  const counts = Array.from({ length: MAX_PANES }, (_, index) => index + 1)
-  const isDiagonal = layout.orientation === 'diagonal'
-  const hasCuts = layout.count > 1
+  if (!layer || !layout) return null
 
   return (
     <div data-testid="layout-panel" className="flex flex-col gap-5">
@@ -161,7 +162,7 @@ export function LayoutPanel() {
           </div>
           <div className="flex flex-col gap-3">
             {layout.cuts.map((cut, index) => {
-              const defaultCut = equalCuts(layout.count)[index]
+              const defaultCut = defaultCutFor(index)
               return (
                 <div key={index} className="block">
                   <div className="mb-1.5 flex items-center justify-between gap-2">

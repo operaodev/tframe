@@ -1,12 +1,11 @@
 /** Inspector del frame: fondo de imagen, color o degradado con opciones CSS. */
-import { useRef } from 'react'
 import { ImagePlus, Layers, Palette, Trash2 } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
 import { Section } from '@/components/ui/inspector-fields'
 import { BackgroundEditor } from '@/components/editor/BackgroundEditor'
 import { DEFAULT_BACKGROUND } from '@/lib/background'
 import type { BackgroundRepeat, BackgroundSize } from '@/lib/types'
+import { useFrameInspector } from '@/components/editor/hooks/useFrameInspector'
 
 function SelectInput({
   label,
@@ -42,14 +41,14 @@ function SelectInput({
 
 export function FrameInspector() {
   const { t } = useI18n()
-  const frameBackground = useEditorStore((state) => state.frameBackground)
-  const loadFrameImage = useEditorStore((state) => state.loadFrameImage)
-  const setFrameBackgroundConfig = useEditorStore(
-    (state) => state.setFrameBackgroundConfig,
-  )
-  const updateFrameBackground = useEditorStore((state) => state.updateFrameBackground)
-  const clearFrameBackground = useEditorStore((state) => state.clearFrameBackground)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const {
+    frameBackground,
+    fileRef,
+    setFrameBackgroundConfig,
+    updateFrameBackground,
+    clearFrameBackground,
+    onFileChange,
+  } = useFrameInspector()
 
   return (
     <section data-testid="frame-inspector" className="flex flex-col gap-4">
@@ -205,11 +204,7 @@ export function FrameInspector() {
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void loadFrameImage(file)
-            event.target.value = ''
-          }}
+          onChange={onFileChange}
         />
       </Section>
     </section>

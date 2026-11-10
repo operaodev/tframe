@@ -5,7 +5,6 @@ import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react'
-import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Eraser, GripVertical } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { clipPathFor } from '@/lib/layout/layout'
@@ -15,6 +14,7 @@ import type {
   TerminalEffect as TerminalEffectConfig,
 } from '@/lib/types'
 import { TerminalEffect } from '@/components/editor/TerminalEffect'
+import { useDiagramPane } from '@/components/editor/hooks/useDiagramPane'
 
 interface DiagramPaneProps {
   pane: PaneState
@@ -76,13 +76,9 @@ export const DiagramPane = memo(function DiagramPane({
   onHover,
 }: DiagramPaneProps) {
   const { t } = useI18n()
-  const {
-    attributes,
-    listeners,
-    setNodeRef: setDragRef,
-    isDragging,
-  } = useDraggable({ id: pane.id })
-  const { setNodeRef: setDropRef } = useDroppable({ id: pane.id })
+  const { attributes, listeners, setDragRef, setDropRef, isDragging } = useDiagramPane(
+    pane.id,
+  )
 
   const stopPointer = (event: ReactPointerEvent) => {
     event.stopPropagation()

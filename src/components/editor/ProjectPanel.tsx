@@ -1,51 +1,24 @@
-import { useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
-
-const ASPECTS = [
-  { label: '16:9', value: 16 / 9 },
-  { label: '9:16', value: 9 / 16 },
-  { label: '1:1', value: 1 },
-  { label: '4:5', value: 4 / 5 },
-  { label: '3:2', value: 3 / 2 },
-]
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value))
-}
+import { useProjectPanel } from '@/components/editor/hooks/useProjectPanel'
 
 export function ProjectPanel() {
   const { t } = useI18n()
-  const canvas = useEditorStore((state) => state.canvas)
-  const setCanvasSize = useEditorStore((state) => state.setCanvasSize)
-  const setCanvasOpacity = useEditorStore((state) => state.setCanvasOpacity)
-  const [widthDraft, setWidthDraft] = useState(String(canvas.width))
-  const [heightDraft, setHeightDraft] = useState(String(canvas.height))
-  const [focused, setFocused] = useState<'width' | 'height' | null>(null)
-
-  const aspectValue = canvas.width / canvas.height
-  const preset = ASPECTS.find((item) => Math.abs(item.value - aspectValue) < 0.005)
-
-  const commitSize = () => {
-    const width = Number(widthDraft)
-    const height = Number(heightDraft)
-    if (Number.isFinite(width) && Number.isFinite(height)) {
-      setCanvasSize(clamp(width, 160, 4096), clamp(height, 160, 4096))
-    } else {
-      setWidthDraft(String(canvas.width))
-      setHeightDraft(String(canvas.height))
-    }
-    setFocused(null)
-  }
-
-  const selectAspect = (value: string) => {
-    const ratio = ASPECTS.find((item) => item.label === value)?.value
-    if (!ratio) return
-    const height = Math.round(canvas.width / ratio)
-    setHeightDraft(String(height))
-    setCanvasSize(canvas.width, height)
-  }
+  const {
+    aspects,
+    canvas,
+    preset,
+    widthDraft,
+    heightDraft,
+    focused,
+    setWidthDraft,
+    setHeightDraft,
+    setFocused,
+    commitSize,
+    selectAspect,
+    setCanvasOpacity,
+    reset,
+  } = useProjectPanel()
 
   return (
     <section data-testid="project-panel" className="flex flex-col gap-3">
@@ -56,12 +29,7 @@ export function ProjectPanel() {
         <button
           type="button"
           data-testid="project-reset"
-          onClick={() => {
-            setWidthDraft('1600')
-            setHeightDraft('900')
-            setCanvasSize(1600, 900)
-            setCanvasOpacity(1)
-          }}
+          onClick={reset}
           title={t('resetProject')}
           aria-label={t('resetProject')}
           className="flex h-6 w-6 items-center justify-center rounded border border-[#2b322d] bg-[#151917] text-[#9aa59c] transition hover:border-[#c8ff4d]/50 hover:text-[#eef7db]"
@@ -121,7 +89,7 @@ export function ProjectPanel() {
           onChange={(event) => selectAspect(event.target.value)}
           className="term-input"
         >
-          {ASPECTS.map((item) => (
+          {aspects.map((item) => (
             <option key={item.label} value={item.label}>
               {item.label}
             </option>
