@@ -64,7 +64,7 @@ pnpm exec playwright install chromium
 - **Editor de fondo**: color, degradado lineal o radial, paradas de color, posiciones y ángulo; se edita inline en el inspector.
 - **Proyecto con capas**: cada capa tiene su propia fuente (imagen, color o degradado), su fondo con opciones CSS, su división de paneles y sus efectos.
 - **Transformación por capa**: posición y tamaño en píxeles o porcentaje; las capas pueden quedar parcialmente fuera del lienzo. Se mueven y redimensionan con handles sobre el lienzo o desde el inspector.
-- **Inspector izquierdo único**: al seleccionar una capa muestra las opciones de capa y división; al seleccionar un panel muestra el inspector de ese efecto, con botón para volver a la capa.
+- **Inspector derecho de capa/efecto**: al seleccionar una capa muestra las opciones de capa y división; al seleccionar un panel muestra el inspector de ese efecto, con botón para volver a la capa.
 - **Imagen de capa**: opciones para conservar la proporción original y cambiar entre imagen y fondo. El fondo se edita inline como color o degradado.
 - **Ancho/alto en px o %**: cada dimensión de la capa puede usar píxeles o porcentaje del lienzo de forma independiente.
 - **Reset individual**: X, Y, ancho y alto tienen su propio botón de restablecer.
@@ -94,9 +94,9 @@ pnpm exec playwright install chromium
 - **Gradiente de máscara**: usa `from`, `via` y `to`. `via` controla el esparcimiento; en modo fuera su opacidad se mantiene al 100% y `from`/`to` varían.
 - **Mismo desvanecimiento en formas y PNG**: el esparcimiento y las opacidades se aplican también a las máscaras de forma y personalizadas.
 - **La máscara afecta a toda la capa**: recorta el fondo combinado y todos los paneles/efectos de la capa.
-- **Lienzo siempre disponible**: el inspector izquierdo y la barra de zoom están visibles; el estado vacío invita a subir una foto o crear un fondo.
+- **Lienzo siempre disponible**: el inspector de frame a la izquierda, el inspector de capa/efecto a la derecha y la barra de zoom están visibles; el estado vacío invita a subir una foto o crear un fondo.
 - **Cada panel ocupa todo el artboard**: el efecto se renderiza a tamaño completo y se recorta a su región visible. Cambiar la distribución no redimensiona los canvas ni reinicia la animación.
-- **Inspector izquierdo único**: cada panel tiene su propia configuración independiente y se vuelve a la capa con el botón de retroceso.
+- **Inspector derecho de efecto**: cada panel tiene su propia configuración independiente y se vuelve a la capa con el botón de retroceso.
 - **Efecto por panel**: selector entre “No aplicar efecto”, **PixelArt** (bloques de píxel reales), **Matrix** (lluvia de caracteres), **ASCII** (caracteres personalizados), **Distorsión de píxeles** (glitch y bandas desplazadas), **Ladrillos** (mosaico voxel con juntas y bisel), **Matriz LED** (focos circulares), **Vidrio prismático** (fragmentos geométricos), **Cámara térmica** (mapa de calor) y **CRT** (monitor con aberración y máscara).
 - **Opacidad por panel**: mezcla el efecto con la fotografía original sin afectar a los controles del panel.
 - **Matrix**: la semilla y la intensidad siguen aplicando; las luces ahora son estelas de caracteres que caen.

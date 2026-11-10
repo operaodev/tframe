@@ -2,7 +2,7 @@
 
 Interfaz del editor.
 
-- `Editor.tsx`: shell con barra superior, inspector izquierdo único y lienzo.
+- `Editor.tsx`: shell con barra superior, inspector de frame a la izquierda, inspector de capa/efecto a la derecha y lienzo.
 - `Topbar.tsx`: historial, proyecto, idioma y exportación.
 - `Artboard.tsx`: lienzo interactivo (fondo del frame, capas, handles, DnD, menú contextual).
 - `DiagramPane.tsx`: panel individual del lienzo.

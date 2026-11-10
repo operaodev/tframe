@@ -1,4 +1,4 @@
-/** Shell del editor: barra superior, inspector izquierdo único y lienzo. */
+/** Shell del editor: frame a la izquierda, inspector de capa/efecto a la derecha. */
 import { useEffect } from 'react'
 import { useEditorStore } from '@/state/editorStore'
 import { Topbar } from '@/components/editor/Topbar'
@@ -55,33 +55,16 @@ export function Editor() {
         <aside
           data-testid="layout-sidebar"
           className="sidebar-shell shrink-0 overflow-hidden border-r border-[#252b27] bg-[#0f1311]"
-          style={{ width: 340 }}
+          style={{ width: 300 }}
         >
           <div
             data-testid="layout-controls"
-            className="sidebar-enter-left term-scroll flex h-full w-[340px] flex-col gap-5 overflow-y-auto p-4"
+            className="sidebar-enter-left term-scroll flex h-full w-[300px] flex-col gap-5 overflow-y-auto p-4"
           >
             <PlaybackPanel />
             <ProjectPanel />
             <FrameInspector />
             <LayersPanel />
-
-            <div
-              data-testid="inspector-controls"
-              className="flex flex-col gap-5 border-t border-[#252b27] pt-4"
-            >
-              {showEffectInspector ? (
-                <EffectInspector />
-              ) : (
-                selectedLayer && (
-                  <>
-                    <LayerInspector layer={selectedLayer} />
-                    <LayoutPanel />
-                  </>
-                )
-              )}
-            </div>
-
             <div className="mt-auto pt-4 text-[9px] uppercase tracking-[0.18em] text-[#525c54]">
               TFrame · frame
             </div>
@@ -95,6 +78,28 @@ export function Editor() {
           <CanvasToolbar />
           <Artboard />
         </main>
+
+        <aside
+          data-testid="inspector-sidebar"
+          className="sidebar-shell shrink-0 overflow-hidden border-l border-[#252b27] bg-[#0f1311]"
+          style={{ width: 360 }}
+        >
+          <div
+            data-testid="inspector-controls"
+            className="sidebar-enter-right term-scroll flex h-full w-[360px] flex-col gap-5 overflow-y-auto p-4"
+          >
+            {showEffectInspector ? (
+              <EffectInspector />
+            ) : (
+              selectedLayer && (
+                <>
+                  <LayerInspector layer={selectedLayer} />
+                  <LayoutPanel />
+                </>
+              )
+            )}
+          </div>
+        </aside>
       </div>
 
       {exportOpen && <ExportDialog />}

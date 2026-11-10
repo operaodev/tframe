@@ -84,7 +84,8 @@ Reglas de dependencia:
 - El frame tiene un fondo propio, separado del canvas: imagen, color o degradado con `background-size`, `repeat` y `position`.
 - Cada capa puede tener su propio fondo con las mismas opciones CSS.
 - La máscara es de capa: forma, PNG personalizado o degradado `from`/`via`/`to`. Afecta al fondo y a todos los paneles combinados.
-- El inspector izquierdo alterna entre opciones de capa/división y opciones del efecto del panel.
+- El inspector izquierdo contiene reproducción, proyecto, fondo del frame y capas.
+- El inspector derecho alterna entre opciones de capa/división y opciones del efecto del panel.
 - El historial agrupa gestos completos mediante transacciones; no guardes cada `pointermove`.
 - Los sliders y colores agrupan su recorrido en un único paso de undo.
 - La persistencia serializa imágenes como data URLs, regenera fondos desde configuración y usa `schemaVersion: 4` sin compatibilidad con proyectos anteriores.
