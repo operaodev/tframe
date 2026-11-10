@@ -2,18 +2,20 @@
 
 Interfaz del editor.
 
-- `Editor.tsx`: shell con barra superior, laterales y lienzo.
+- `Editor.tsx`: shell con barra superior, inspector izquierdo único y lienzo.
 - `Topbar.tsx`: historial, proyecto, idioma y exportación.
-- `Artboard.tsx`: lienzo interactivo (capas, handles, DnD, menú contextual).
+- `Artboard.tsx`: lienzo interactivo (fondo del frame, capas, handles, DnD, menú contextual).
 - `DiagramPane.tsx`: panel individual del lienzo.
 - `TerminalEffect.tsx`: host del canvas de un efecto.
 - `ProjectPanel.tsx`: tamaño, aspecto y opacidad global.
+- `FrameInspector.tsx`: fondo del frame y opciones CSS.
 - `LayersPanel.tsx`: lista y orden de capas.
-- `LayerInspector.tsx`: fuente y transformación de la capa.
-- `LayoutPanel.tsx`: distribución, cortes, formas y composición.
-- `EffectInspector.tsx`: inspector del panel activo.
+- `LayerInspector.tsx`: fuente, fondo CSS, transformación y máscara de la capa.
+- `LayerMaskPanel.tsx`: forma, PNG y degradado `from`/`via`/`to`.
+- `LayoutPanel.tsx`: división en 1-4 paneles, orientación y cortes.
+- `EffectInspector.tsx`: inspector del panel activo y vuelta a la capa.
 - `ExportDialog.tsx`: exportación a GIF, WebM, imagen y código.
-- `CanvasToolbar.tsx`: zoom y fondo.
+- `CanvasToolbar.tsx`: zoom.
 - `PlaybackPanel.tsx`: reproducción y FPS.
-- `BackgroundEditor.tsx`: color/degradado inline.
+- `BackgroundEditor.tsx`: color/degradado inline para frame o capa.
 - `inspector/`: subcomponentes del inspector.

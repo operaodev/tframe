@@ -80,13 +80,14 @@ Reglas de dependencia:
 ## Dominio
 
 - Cada capa tiene fuente propia (imagen, color, degradado o vacía), paneles y transformación.
-- Los paneles pueden usar efectos independientes.
-- Los recortes de forma crean dos paneles: forma y área restante.
-- La forma personalizada usa `mask-image` con el alfa de un PNG.
-- Los modos `outside-in` e `inside-out` usan un único efecto y un slider de fade/esparcimiento.
+- Los paneles (1 - 4) pueden usar efectos independientes.
+- El frame tiene un fondo propio, separado del canvas: imagen, color o degradado con `background-size`, `repeat` y `position`.
+- Cada capa puede tener su propio fondo con las mismas opciones CSS.
+- La máscara es de capa: forma, PNG personalizado o degradado `from`/`via`/`to`. Afecta al fondo y a todos los paneles combinados.
+- El inspector izquierdo alterna entre opciones de capa/división y opciones del efecto del panel.
 - El historial agrupa gestos completos mediante transacciones; no guardes cada `pointermove`.
 - Los sliders y colores agrupan su recorrido en un único paso de undo.
-- La persistencia serializa imágenes como data URLs y regenera fondos desde configuración.
+- La persistencia serializa imágenes como data URLs, regenera fondos desde configuración y usa `schemaVersion: 4` sin compatibilidad con proyectos anteriores.
 
 ## Dónde añadir cosas
 

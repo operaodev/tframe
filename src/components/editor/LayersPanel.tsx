@@ -189,13 +189,11 @@ export function LayersPanel() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[11px] text-[#e7ece5]">{layer.name}</div>
                 <div className="font-mono text-[9px] uppercase tracking-[0.08em] text-[#7f8a81]">
-                  {layer.layout.orientation === 'shape' &&
-                  (layer.layout.shapeMode ?? 'independent') !== 'independent'
-                    ? t('singleEffect')
-                    : `${layer.layout.count} ${
-                        layer.layout.count === 1 ? t('panel') : t('panes')
-                      }`}{' '}
+                  {`${layer.layout.count} ${
+                    layer.layout.count === 1 ? t('panel') : t('panes')
+                  }`}{' '}
                   · {Math.round(layer.opacity * 100)}%
+                  {layer.mask?.enabled ? ` · ${t('mask')}` : ''}
                 </div>
               </div>
 

@@ -4,12 +4,13 @@ import { isSparkleCell, sparkleDelaySeconds } from '@/lib/ascii/sparkle'
 import { createEffectRenderer, getEffectDefinition } from '@/lib/effects/registry'
 import { SceneRenderer } from '@/lib/effects/SceneRenderer'
 import { clipPathFor, getPaneGeometries } from '@/lib/layout/layout'
-import type { LayerState } from '@/lib/types'
+import type { FrameBackground, LayerState } from '@/lib/types'
 
 export type CodeFormat = 'html' | 'react'
 
 export interface CodeExportOptions {
   layers: LayerState[]
+  frameBackground?: FrameBackground
   projectWidth: number
   projectHeight: number
   opacity: number
@@ -396,7 +397,16 @@ export function generateCode(options: CodeExportOptions): CodeResult {
   const textCapable =
     singleLayer !== null &&
     fullCanvas &&
-    singleLayer.layout.orientation !== 'shape' &&
+    !options.frameBackground?.source &&
+    !options.layers.some(
+      (layer) =>
+        layer.mask?.enabled ||
+        (layer.backgroundOpacity ?? 1) !== 1 ||
+        layer.backgroundSize !== 'cover' ||
+        layer.backgroundRepeat !== 'no-repeat' ||
+        layer.backgroundPosition !== 'center' ||
+        layer.source?.kind === 'background',
+    ) &&
     singleLayer.panes
       .slice(0, singleLayer.layout.count)
       .every((pane) => !pane.effect || getEffectDefinition(pane.effect.filter).textCode)
@@ -424,6 +434,7 @@ export function generateCode(options: CodeExportOptions): CodeResult {
 
   const scene = new SceneRenderer({
     layers: options.layers,
+    frameBackground: options.frameBackground,
     projectWidth: options.projectWidth,
     projectHeight: options.projectHeight,
     opacity: options.opacity,

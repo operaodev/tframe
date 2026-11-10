@@ -43,7 +43,13 @@ export function useProjectSession(projectId: string | undefined): ProjectSession
           if (controller.signal.aborted) return
           useEditorStore
             .getState()
-            .hydrateProject(record.id, record.name, hydrated.canvas, hydrated.layers)
+            .hydrateProject(
+              record.id,
+              record.name,
+              hydrated.canvas,
+              hydrated.frameBackground,
+              hydrated.layers,
+            )
         } else {
           useEditorStore.getState().newProject(projectId)
           setCreatedAt(Date.now())

@@ -1,10 +1,11 @@
 /** Historial de cambios con agrupación por gestos y transacciones. */
 import { cloneProjectState } from '@/lib/persistence/serialize'
 import { useEditorStore } from '@/state/editorStore'
-import type { LayerState, ProjectCanvas } from '@/lib/types'
+import type { FrameBackground, LayerState, ProjectCanvas } from '@/lib/types'
 
 interface Snapshot {
   canvas: ProjectCanvas
+  frameBackground: FrameBackground
   layers: LayerState[]
 }
 
@@ -21,7 +22,7 @@ let initialized = false
 
 function snapshot(): Snapshot {
   const state = useEditorStore.getState()
-  return cloneProjectState(state.canvas, state.layers)
+  return cloneProjectState(state.canvas, state.frameBackground, state.layers)
 }
 
 function updateFlags(): void {
@@ -71,7 +72,11 @@ export function initHistory(): void {
 
   useEditorStore.subscribe((state, previous) => {
     if (applying) return
-    if (state.layers === previous.layers && state.canvas === previous.canvas) {
+    if (
+      state.layers === previous.layers &&
+      state.canvas === previous.canvas &&
+      state.frameBackground === previous.frameBackground
+    ) {
       return
     }
     if (transactionActive) {
@@ -164,6 +169,7 @@ export function undo(): void {
     layer.panes.find((item) => item.id === state.selectedPaneId) ?? layer.panes[0]
   useEditorStore.setState({
     canvas: previous.canvas,
+    frameBackground: previous.frameBackground,
     layers: previous.layers,
     selectedLayerId: layer.id,
     selectedPaneId: pane.id,
@@ -188,6 +194,7 @@ export function redo(): void {
     layer.panes.find((item) => item.id === state.selectedPaneId) ?? layer.panes[0]
   useEditorStore.setState({
     canvas: next.canvas,
+    frameBackground: next.frameBackground,
     layers: next.layers,
     selectedLayerId: layer.id,
     selectedPaneId: pane.id,

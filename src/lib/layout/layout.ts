@@ -116,7 +116,7 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function clampPaneCount(count: number): number {
-  return Math.round(clamp(count, 0, MAX_PANES))
+  return Math.round(clamp(count, 1, MAX_PANES))
 }
 
 export function equalCuts(count: number): number[] {
@@ -136,8 +136,6 @@ export function createLayout(
     orientation,
     cuts: equalCuts(safeCount),
     diagonalDirection: direction,
-    shape: 'circle',
-    shapeRect: { ...DEFAULT_SHAPE_RECT },
   }
 }
 
@@ -374,33 +372,6 @@ export function getPaneGeometries(
   paneIds: string[],
 ): PaneGeometry[] {
   const count = clampPaneCount(layout.count)
-  if (layout.orientation === 'shape') {
-    const rect = layout.shapeRect ?? DEFAULT_SHAPE_RECT
-    const polygon = shapePolygon(layout.shape ?? 'circle', rect)
-    const shapeBounds = boundsOf(polygon)
-    const shapeLabel = pickLabelCorner(polygon)
-    const full = rectPolygon({ x: 0, y: 0, w: 1, h: 1 })
-    const fullLabel = pickLabelCorner(full)
-    return [
-      {
-        paneId: paneIds[0] ?? 'pane-0',
-        index: 0,
-        polygon,
-        bounds: shapeBounds,
-        labelCorner: shapeLabel.corner,
-        labelPoint: shapeLabel.point,
-      },
-      {
-        paneId: paneIds[1] ?? 'pane-1',
-        index: 1,
-        polygon: full,
-        bounds: { x: 0, y: 0, w: 1, h: 1 },
-        labelCorner: fullLabel.corner,
-        labelPoint: fullLabel.point,
-      },
-    ]
-  }
-  if (count === 0) return []
   if (count === 1) {
     const polygon = rectPolygon({ x: 0, y: 0, w: 1, h: 1 })
     const label = pickLabelCorner(polygon)

@@ -1,13 +1,14 @@
-/** Compositor de capas y paneles para vista previa y exportación. */
-import type { LayerState, PaneRect, Point, TerminalEffect } from '@/lib/types'
-import { DEFAULT_SHAPE_RECT, getPaneGeometries, rectPolygon } from '@/lib/layout/layout'
-import { getShapeMaskImage } from '@/lib/layout/maskShape'
-import { createShapeFadeCanvas } from '@/lib/layout/shapeFade'
+/** Compositor de fondo del frame, capas, paneles y máscaras de capa. */
+import type { FrameBackground, LayerState, Point } from '@/lib/types'
+import { getPaneGeometries } from '@/lib/layout/layout'
+import { createLayerMaskCanvas } from '@/lib/layout/shapeFade'
+import { drawCssBackground } from '@/lib/backgroundCss'
 import { createEffectRenderer } from '@/lib/effects/registry'
 import type { EffectRenderer } from '@/lib/effects/types'
 
 export interface SceneRendererOptions {
   layers: LayerState[]
+  frameBackground?: FrameBackground
   projectWidth: number
   projectHeight: number
   opacity?: number
@@ -21,22 +22,43 @@ interface ScenePane {
   renderer: EffectRenderer
   polygon: Point[]
   opacity: number
-  maskImage?: CanvasImageSource
-  maskRect?: PaneRect
-  maskCanvas?: HTMLCanvasElement
+}
+
+interface SceneSource {
+  image: CanvasImageSource
+  width: number
+  height: number
 }
 
 interface SceneLayer {
   layer: LayerState
   panes: ScenePane[]
+  source: SceneSource | null
+  canvas: HTMLCanvasElement
+  ctx: CanvasRenderingContext2D
 }
 
-const FULL_REGION: PaneRect = { x: 0, y: 0, w: 1, h: 1 }
+function tracePolygon(
+  ctx: CanvasRenderingContext2D,
+  polygon: Point[],
+  width: number,
+  height: number,
+): void {
+  ctx.beginPath()
+  polygon.forEach((point, index) => {
+    const x = point.x * width
+    const y = point.y * height
+    if (index === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  })
+  ctx.closePath()
+}
 
 export class SceneRenderer {
   readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
   private readonly layers: SceneLayer[]
+  private readonly frameBackground: FrameBackground | undefined
   private readonly projectWidth: number
   private readonly projectHeight: number
   private readonly opacity: number
@@ -49,6 +71,7 @@ export class SceneRenderer {
     this.projectWidth = Math.max(1, options.projectWidth)
     this.projectHeight = Math.max(1, options.projectHeight)
     this.opacity = Math.max(0, Math.min(1, options.opacity ?? 1))
+    this.frameBackground = options.frameBackground
 
     this.canvas = options.canvas ?? document.createElement('canvas')
     this.canvas.width = this.width
@@ -63,14 +86,13 @@ export class SceneRenderer {
     for (const layer of options.layers) {
       if (!layer.visible) continue
 
-      let sourceImage: CanvasImageSource | null = null
-      let sourceWidth = 0
-      let sourceHeight = 0
-
+      let source: SceneSource | null = null
       if (layer.source) {
-        sourceImage = layer.source.image
-        sourceWidth = layer.source.width
-        sourceHeight = layer.source.height
+        source = {
+          image: layer.source.image,
+          width: layer.source.width,
+          height: layer.source.height,
+        }
       } else {
         const hasEffect = layer.panes
           .slice(0, layer.layout.count)
@@ -84,166 +106,61 @@ export class SceneRenderer {
             options.fps,
           )
           if (composite) {
-            sourceImage = composite
-            sourceWidth = composite.width
-            sourceHeight = composite.height
+            source = {
+              image: composite,
+              width: composite.width,
+              height: composite.height,
+            }
           }
         }
       }
 
-      if (sourceImage) {
-        const geometries = getPaneGeometries(
-          layer.layout,
-          layer.panes.map((pane) => pane.id),
-        )
-        const isShape = layer.layout.orientation === 'shape'
-        const shapeMode = layer.layout.shapeMode ?? 'independent'
-        const originMode = shapeMode === 'independent' ? null : shapeMode
-        let panes: ScenePane[] = []
-
-        if (isShape && originMode) {
-          const first = layer.panes[0]
-          const second = layer.panes[1]
-          const driver = first?.effect ? first : second
-          if (driver?.effect) {
-            let effect: TerminalEffect | null = driver.effect
-            if (effect.filter === 'mask') {
-              const sibling = driver === first ? second : first
-              effect =
-                sibling?.effect && sibling.effect.filter !== 'mask'
-                  ? sibling.effect
-                  : null
-            }
-            if (effect) {
-              const fullRect = rectPolygon({ x: 0, y: 0, w: 1, h: 1 })
-              const fadeImage = createShapeFadeCanvas({
-                layerWidth: layer.width,
-                layerHeight: layer.height,
-                shape: layer.layout.shape ?? 'circle',
-                shapeRect: layer.layout.shapeRect ?? DEFAULT_SHAPE_RECT,
-                mode: originMode,
-                fade: layer.layout.shapeFade ?? 0.5,
-                customMask: layer.layout.customMask,
-                maxWidth: 1200,
-              })
-              let maskCanvas: HTMLCanvasElement | undefined
-              if (fadeImage) {
-                maskCanvas = document.createElement('canvas')
-                maskCanvas.width = Math.max(1, Math.round(layer.width))
-                maskCanvas.height = Math.max(1, Math.round(layer.height))
-              }
-              panes.push({
-                renderer: createEffectRenderer({
-                  image: sourceImage!,
-                  imageWidth: sourceWidth,
-                  imageHeight: sourceHeight,
-                  region: FULL_REGION,
-                  effect,
-                  width: Math.max(1, Math.round(layer.width)),
-                  height: Math.max(1, Math.round(layer.height)),
-                  bounds: { x: 0, y: 0, w: 1, h: 1 },
-                  clip: fullRect,
-                  fps: options.fps,
-                }),
-                polygon: fullRect,
-                opacity: Math.max(0, Math.min(1, driver.opacity ?? 1)),
-                maskImage: fadeImage ?? undefined,
-                maskRect: fadeImage ? { x: 0, y: 0, w: 1, h: 1 } : undefined,
-                maskCanvas,
-              })
-            }
-          }
-        } else {
-          panes = geometries.flatMap((geometry, index) => {
+      const geometries = getPaneGeometries(
+        layer.layout,
+        layer.panes.map((pane) => pane.id),
+      )
+      const panes: ScenePane[] = source
+        ? geometries.flatMap((geometry, index) => {
             const pane = layer.panes[index]
             if (!pane?.effect) return []
-            let effect = pane.effect
-            let bounds = geometry.bounds
-            let clip = geometry.polygon
-            if (isShape && effect.filter === 'mask') {
-              const siblingIndex = index === 0 ? 1 : 0
-              const sibling = layer.panes[siblingIndex]
-              const siblingGeometry = geometries[siblingIndex]
-              if (
-                !sibling?.effect ||
-                sibling.effect.filter === 'mask' ||
-                !siblingGeometry
-              ) {
-                return []
-              }
-              effect = sibling.effect
-              bounds = siblingGeometry.bounds
-              clip = siblingGeometry.polygon
-            }
-            const maskImage =
-              isShape &&
-              index === 0 &&
-              layer.layout.shape === 'custom' &&
-              layer.layout.customMask
-                ? getShapeMaskImage(layer.layout.customMask.dataUrl)
-                : null
-            let maskCanvas: HTMLCanvasElement | undefined
-            if (maskImage) {
-              maskCanvas = document.createElement('canvas')
-              maskCanvas.width = Math.max(1, Math.round(layer.width))
-              maskCanvas.height = Math.max(1, Math.round(layer.height))
-            }
             return [
               {
                 renderer: createEffectRenderer({
-                  image: sourceImage!,
-                  imageWidth: sourceWidth,
-                  imageHeight: sourceHeight,
-                  region: FULL_REGION,
-                  effect,
+                  image: source.image,
+                  imageWidth: source.width,
+                  imageHeight: source.height,
+                  region: { x: 0, y: 0, w: 1, h: 1 },
+                  effect: pane.effect,
                   width: Math.max(1, Math.round(layer.width)),
                   height: Math.max(1, Math.round(layer.height)),
-                  bounds,
-                  clip,
+                  bounds: geometry.bounds,
+                  clip: geometry.polygon,
                   fps: options.fps,
                 }),
                 polygon: geometry.polygon,
                 opacity: Math.max(0, Math.min(1, pane.opacity ?? 1)),
-                maskImage: maskImage ?? undefined,
-                maskRect: maskImage
-                  ? (layer.layout.shapeRect ?? DEFAULT_SHAPE_RECT)
-                  : undefined,
-                maskCanvas,
               },
             ]
           })
-          if (isShape) panes.reverse()
-        }
-        this.layers.push({ layer, panes })
+        : []
+
+      if (!source) {
+        previousLayers.push(layer)
+        continue
       }
 
+      const layerCanvas = document.createElement('canvas')
+      layerCanvas.width = Math.max(1, Math.round(layer.width))
+      layerCanvas.height = Math.max(1, Math.round(layer.height))
+      const layerCtx = layerCanvas.getContext('2d', { willReadFrequently: true })
+      if (!layerCtx) {
+        previousLayers.push(layer)
+        continue
+      }
+
+      this.layers.push({ layer, panes, source, canvas: layerCanvas, ctx: layerCtx })
       previousLayers.push(layer)
     }
-  }
-
-  private tracePolygon(polygon: Point[], width: number, height: number): void {
-    this.ctx.beginPath()
-    polygon.forEach((point, index) => {
-      const x = point.x * width
-      const y = point.y * height
-      if (index === 0) this.ctx.moveTo(x, y)
-      else this.ctx.lineTo(x, y)
-    })
-    this.ctx.closePath()
-  }
-
-  private drawSource(layer: LayerState): void {
-    const source = layer.source
-    if (!source) return
-    const scale = Math.max(
-      layer.width / Math.max(1, source.width),
-      layer.height / Math.max(1, source.height),
-    )
-    const width = source.width * scale
-    const height = source.height * scale
-    const x = (layer.width - width) / 2
-    const y = (layer.height - height) / 2
-    this.ctx.drawImage(source.image, x, y, width, height)
   }
 
   render(tick: number): void {
@@ -254,50 +171,69 @@ export class SceneRenderer {
     ctx.save()
     ctx.scale(this.width / this.projectWidth, this.height / this.projectHeight)
 
-    for (const sceneLayer of this.layers) {
-      const { layer } = sceneLayer
+    const frameBackground = this.frameBackground
+    if (frameBackground?.source) {
       ctx.save()
-      ctx.translate(layer.x, layer.y)
-      ctx.beginPath()
-      ctx.rect(0, 0, layer.width, layer.height)
-      ctx.clip()
-      ctx.globalAlpha =
-        this.opacity *
-        layer.opacity *
-        (layer.source?.kind === 'background' ? (layer.backgroundOpacity ?? 1) : 1)
-      this.drawSource(layer)
+      ctx.globalAlpha = this.opacity * frameBackground.opacity
+      drawCssBackground(ctx, frameBackground.source.image, {
+        width: this.projectWidth,
+        height: this.projectHeight,
+        imageWidth: frameBackground.source.width,
+        imageHeight: frameBackground.source.height,
+        size: frameBackground.size,
+        repeat: frameBackground.repeat,
+        position: frameBackground.position,
+      })
+      ctx.restore()
+    }
 
-      for (const pane of sceneLayer.panes) {
-        pane.renderer.render(tick)
-        ctx.save()
-        this.tracePolygon(pane.polygon, layer.width, layer.height)
-        ctx.clip()
-        ctx.globalAlpha = this.opacity * layer.opacity * pane.opacity
-        if (pane.maskImage && pane.maskCanvas && pane.maskRect) {
-          const maskCtx = pane.maskCanvas.getContext('2d')
-          if (maskCtx) {
-            const width = pane.maskCanvas.width
-            const height = pane.maskCanvas.height
-            maskCtx.globalCompositeOperation = 'source-over'
-            maskCtx.clearRect(0, 0, width, height)
-            maskCtx.drawImage(pane.renderer.canvas, 0, 0, width, height)
-            maskCtx.globalCompositeOperation = 'destination-in'
-            maskCtx.drawImage(
-              pane.maskImage,
-              pane.maskRect.x * width,
-              pane.maskRect.y * height,
-              pane.maskRect.w * width,
-              pane.maskRect.h * height,
-            )
-            maskCtx.globalCompositeOperation = 'source-over'
-            ctx.drawImage(pane.maskCanvas, 0, 0, layer.width, layer.height)
-          }
-        } else {
-          ctx.drawImage(pane.renderer.canvas, 0, 0, layer.width, layer.height)
-        }
-        ctx.restore()
+    for (const sceneLayer of this.layers) {
+      const { layer, canvas, ctx: layerCtx, source, panes } = sceneLayer
+      layerCtx.clearRect(0, 0, canvas.width, canvas.height)
+
+      if (source) {
+        layerCtx.save()
+        layerCtx.globalAlpha = Math.max(0, Math.min(1, layer.backgroundOpacity ?? 1))
+        drawCssBackground(layerCtx, source.image, {
+          width: canvas.width,
+          height: canvas.height,
+          imageWidth: source.width,
+          imageHeight: source.height,
+          size: layer.backgroundSize,
+          repeat: layer.backgroundRepeat,
+          position: layer.backgroundPosition,
+        })
+        layerCtx.restore()
       }
 
+      for (const pane of panes) {
+        pane.renderer.render(tick)
+        layerCtx.save()
+        tracePolygon(layerCtx, pane.polygon, canvas.width, canvas.height)
+        layerCtx.clip()
+        layerCtx.globalAlpha = pane.opacity
+        layerCtx.drawImage(pane.renderer.canvas, 0, 0, canvas.width, canvas.height)
+        layerCtx.restore()
+      }
+
+      if (layer.mask?.enabled) {
+        const maskCanvas = createLayerMaskCanvas({
+          width: layer.width,
+          height: layer.height,
+          mask: layer.mask,
+          maxWidth: Math.min(1600, Math.max(64, Math.round(layer.width))),
+        })
+        if (maskCanvas) {
+          layerCtx.save()
+          layerCtx.globalCompositeOperation = 'destination-in'
+          layerCtx.drawImage(maskCanvas, 0, 0, canvas.width, canvas.height)
+          layerCtx.restore()
+        }
+      }
+
+      ctx.save()
+      ctx.globalAlpha = this.opacity * layer.opacity
+      ctx.drawImage(canvas, layer.x, layer.y, layer.width, layer.height)
       ctx.restore()
     }
 

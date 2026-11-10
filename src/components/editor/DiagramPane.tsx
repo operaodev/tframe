@@ -11,9 +11,7 @@ import { useI18n } from '@/i18n/useI18n'
 import { clipPathFor } from '@/lib/layout/layout'
 import type {
   PaneGeometry,
-  PaneRect,
   PaneState,
-  ShapeMask,
   TerminalEffect as TerminalEffectConfig,
 } from '@/lib/types'
 import { TerminalEffect } from '@/components/editor/TerminalEffect'
@@ -23,9 +21,7 @@ interface DiagramPaneProps {
   index: number
   geometry: PaneGeometry
   effect: TerminalEffectConfig | null
-  renderGeometry?: PaneGeometry
-  mask?: ShapeMask
-  maskRect?: PaneRect
+  maskStyle?: CSSProperties
   label?: string
   image: CanvasImageSource
   imageWidth: number
@@ -62,9 +58,7 @@ export const DiagramPane = memo(function DiagramPane({
   index,
   geometry,
   effect,
-  renderGeometry,
-  mask,
-  maskRect,
+  maskStyle,
   label,
   image,
   imageWidth,
@@ -93,20 +87,6 @@ export const DiagramPane = memo(function DiagramPane({
   const stopPointer = (event: ReactPointerEvent) => {
     event.stopPropagation()
   }
-
-  const maskStyle =
-    mask && maskRect
-      ? {
-          maskImage: `url(${mask.dataUrl})`,
-          WebkitMaskImage: `url(${mask.dataUrl})`,
-          maskSize: `${maskRect.w * artboardWidth}px ${maskRect.h * artboardHeight}px`,
-          WebkitMaskSize: `${maskRect.w * artboardWidth}px ${maskRect.h * artboardHeight}px`,
-          maskPosition: `${maskRect.x * artboardWidth}px ${maskRect.y * artboardHeight}px`,
-          WebkitMaskPosition: `${maskRect.x * artboardWidth}px ${maskRect.y * artboardHeight}px`,
-          maskRepeat: 'no-repeat',
-          WebkitMaskRepeat: 'no-repeat',
-        }
-      : undefined
 
   return (
     <div
@@ -138,8 +118,8 @@ export const DiagramPane = memo(function DiagramPane({
             cssHeight={artboardHeight}
             dpr={dpr}
             opacity={pane.opacity ?? 1}
-            bounds={(renderGeometry ?? geometry).bounds}
-            clip={(renderGeometry ?? geometry).polygon}
+            bounds={geometry.bounds}
+            clip={geometry.polygon}
           />
         </div>
       )}

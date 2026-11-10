@@ -1,9 +1,10 @@
 /** Exportación GIF con worker. */
 import { SceneRenderer } from '@/lib/effects/SceneRenderer'
-import type { LayerState } from '@/lib/types'
+import type { FrameBackground, LayerState } from '@/lib/types'
 
 export interface GifExportOptions {
   layers: LayerState[]
+  frameBackground?: FrameBackground
   projectWidth: number
   projectHeight: number
   opacity: number
@@ -32,6 +33,7 @@ export function exportGif(options: GifExportOptions): GifTask {
   const totalFrames = Math.max(1, Math.round(options.fps * options.duration))
   const scene = new SceneRenderer({
     layers: options.layers,
+    frameBackground: options.frameBackground,
     projectWidth: options.projectWidth,
     projectHeight: options.projectHeight,
     opacity: options.opacity,

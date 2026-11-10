@@ -1,6 +1,7 @@
-/** Lienzo interactivo: capas, paneles, handles y drag & drop. */
+/** Lienzo interactivo: fondo del frame, capas, paneles, handles y drag & drop. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
+  CSSProperties,
   DragEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
@@ -18,26 +19,20 @@ import type {
   DragOverEvent,
   DragStartEvent,
 } from '@dnd-kit/core'
-import { GripVertical, ImagePlus, Opacity, Move, Palette } from 'lucide-react'
+import { GripVertical, ImagePlus, Opacity, Palette } from 'lucide-react'
 import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
 import { DEFAULT_BACKGROUND } from '@/lib/background'
 import {
-  DEFAULT_SHAPE_RECT,
   diagonalLine,
   getPaneGeometries,
   pointInPolygon,
-  rectPolygon,
   svgPointsFor,
 } from '@/lib/layout/layout'
-import { createShapeFadeMask } from '@/lib/layout/shapeFade'
+import { createLayerMaskDataUrl } from '@/lib/layout/shapeFade'
 import { createLayerCompositeSource } from '@/lib/effects/SceneRenderer'
-import {
-  beginHistoryTransaction,
-  endHistoryTransaction,
-  flushHistory,
-} from '@/lib/persistence/history'
-import type { LayerState, PaneGeometry, PaneState, ShapeMask } from '@/lib/types'
+import { beginHistoryTransaction, endHistoryTransaction } from '@/lib/persistence/history'
+import type { LayerState, PaneGeometry, PaneState } from '@/lib/types'
 import { DiagramPane } from '@/components/editor/DiagramPane'
 
 interface WorkspaceSize {
@@ -71,26 +66,8 @@ interface PaneDragState {
   startClientY: number
 }
 
-type ShapeDragMode = LayerDragMode
-
-interface ShapeDragState {
-  layerId: string
-  mode: ShapeDragMode
-  startClientX: number
-  startClientY: number
-  startRect: { x: number; y: number; w: number; h: number }
-}
-
-interface ShapePreview {
-  layerId: string
-  rect: { x: number; y: number; w: number; h: number }
-}
-
-const MIN_SHAPE_SIZE = 0.08
-
 const EMPTY_SIZE: WorkspaceSize = { width: 0, height: 0 }
 const MIN_LAYER_SIZE = 40
-const FULL_RECT = { x: 0, y: 0, w: 1, h: 1 }
 
 function percent(value: number): string {
   return `${value * 100}%`
@@ -104,22 +81,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
-/**
- * A mask pane renders the sibling pane effect, so the cutout and the remaining
- * area share the same filter and the shape boundary disappears.
- */
-function resolvePaneEffect(panes: PaneState[], index: number, isShape: boolean) {
-  const pane = panes[index]
-  if (!pane?.effect) return null
-  if (!isShape || pane.effect.filter !== 'mask') return pane.effect
-  const sibling = panes[index === 0 ? 1 : 0]
-  if (!sibling?.effect || sibling.effect.filter === 'mask') return null
-  return sibling.effect
-}
-
 export function Artboard() {
   const { t } = useI18n()
   const canvas = useEditorStore((state) => state.canvas)
+  const frameBackground = useEditorStore((state) => state.frameBackground)
   const layers = useEditorStore((state) => state.layers)
   const selectedLayerId = useEditorStore((state) => state.selectedLayerId)
   const selectedPaneId = useEditorStore((state) => state.selectedPaneId)
@@ -132,7 +97,9 @@ export function Artboard() {
   const playing = useEditorStore((state) => state.playing)
   const fps = useEditorStore((state) => state.fps)
   const loadImage = useEditorStore((state) => state.loadImage)
-  const setBackground = useEditorStore((state) => state.setBackground)
+  const setFrameBackgroundConfig = useEditorStore(
+    (state) => state.setFrameBackgroundConfig,
+  )
   const selectPane = useEditorStore((state) => state.selectPane)
   const selectLayer = useEditorStore((state) => state.selectLayer)
   const updateCut = useEditorStore((state) => state.updateCut)
@@ -141,7 +108,6 @@ export function Artboard() {
   const pastePane = useEditorStore((state) => state.pastePane)
   const swapPaneEffects = useEditorStore((state) => state.swapPaneEffects)
   const setLayerTransform = useEditorStore((state) => state.setLayerTransform)
-  const setShapeRect = useEditorStore((state) => state.setShapeRect)
 
   const workspaceRef = useRef<HTMLDivElement>(null)
   const artboardRef = useRef<HTMLDivElement>(null)
@@ -152,23 +118,20 @@ export function Artboard() {
   const layerRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const cutDragRef = useRef<PaneDragState | null>(null)
   const layerDragRef = useRef<LayerDragState | null>(null)
-  const shapeDragRef = useRef<ShapeDragState | null>(null)
-  const shapePreviewRef = useRef<ShapePreview | null>(null)
-  const shapePreviewFrameRef = useRef(0)
 
   const [workspace, setWorkspace] = useState<WorkspaceSize>(EMPTY_SIZE)
   const [hoveredPaneId, setHoveredPaneId] = useState<string | null>(null)
   const [draggingCut, setDraggingCut] = useState<number | null>(null)
   const [draggingLayer, setDraggingLayer] = useState(false)
-  const [shapePreview, setShapePreview] = useState<ShapePreview | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [fileHover, setFileHover] = useState(false)
   const [activePaneId, setActivePaneId] = useState<string | null>(null)
   const [dropTargetId, setDropTargetId] = useState<string | null>(null)
 
-  const hasSource = layers.some((layer) => layer.source)
   const selectedLayer = layers.find((layer) => layer.id === selectedLayerId) ?? layers[0]
+  const hasContent =
+    frameBackground.source !== null || layers.some((layer) => layer.source)
 
   const dpr = useMemo(
     () =>
@@ -234,9 +197,6 @@ export function Artboard() {
       if (suppressClickTimerRef.current) {
         window.clearTimeout(suppressClickTimerRef.current)
       }
-      if (shapePreviewFrameRef.current) {
-        window.cancelAnimationFrame(shapePreviewFrameRef.current)
-      }
     }
   }, [])
 
@@ -285,43 +245,25 @@ export function Artboard() {
     return map
   }, [layers, canvas.width, canvas.height, fps])
 
-  const fadeMasks = useMemo(() => {
-    const map = new Map<string, ShapeMask>()
+  const maskDataUrls = useMemo(() => {
+    const map = new Map<string, string>()
     for (const layer of layers) {
-      if (layer.layout.orientation !== 'shape') continue
-      const mode = layer.layout.shapeMode ?? 'independent'
-      if (mode === 'independent') continue
-      const rect =
-        shapePreview && shapePreview.layerId === layer.id
-          ? shapePreview.rect
-          : (layer.layout.shapeRect ?? DEFAULT_SHAPE_RECT)
-      const mask = createShapeFadeMask({
-        layerWidth: layer.width,
-        layerHeight: layer.height,
-        shape: layer.layout.shape ?? 'circle',
-        shapeRect: rect,
-        mode,
-        fade: layer.layout.shapeFade ?? 0.5,
-        customMask: layer.layout.customMask,
-        maxWidth: 320,
+      if (!layer.mask?.enabled) continue
+      const dataUrl = createLayerMaskDataUrl({
+        width: layer.width,
+        height: layer.height,
+        mask: layer.mask,
+        maxWidth: 512,
       })
-      if (mask) map.set(layer.id, mask)
+      if (dataUrl) map.set(layer.id, dataUrl)
     }
     return map
-  }, [layers, shapePreview])
+  }, [layers])
 
   const selectedGeometries = useMemo(() => {
     if (!selectedLayer) return []
-    const preview =
-      shapePreview && shapePreview.layerId === selectedLayer.id ? shapePreview.rect : null
-    if (preview) {
-      return getPaneGeometries(
-        { ...selectedLayer.layout, shapeRect: preview },
-        selectedLayer.panes.map((pane) => pane.id),
-      )
-    }
     return layerGeometries.get(selectedLayer.id) ?? []
-  }, [selectedLayer, layerGeometries, shapePreview])
+  }, [selectedLayer, layerGeometries])
 
   const selectedDiagonalLines = useMemo(
     () =>
@@ -361,7 +303,8 @@ export function Artboard() {
         y: (pointerCoordinates.y - bounds.top) / Math.max(0.001, scale),
       }
       for (const layer of layers) {
-        if (!layer.visible || !layer.source) continue
+        if (!layer.visible) continue
+        if (!layer.source && !compositeSources.has(layer.id)) continue
         if (
           point.x < layer.x ||
           point.y < layer.y ||
@@ -384,7 +327,7 @@ export function Artboard() {
       }
       return []
     },
-    [canvas.width, layerGeometries, layers],
+    [canvas.width, compositeSources, layerGeometries, layers],
   )
 
   const activePaneInfo = (() => {
@@ -445,10 +388,8 @@ export function Artboard() {
     void loadImage(file, selectedLayer?.id).catch(() => undefined)
   }
 
-  const handleBackground = (kind: 'color' | 'gradient') => {
-    void setBackground({ ...DEFAULT_BACKGROUND, kind }, selectedLayer?.id).catch(
-      () => undefined,
-    )
+  const handleFrameBackground = (kind: 'color' | 'gradient') => {
+    void setFrameBackgroundConfig({ ...DEFAULT_BACKGROUND, kind }).catch(() => undefined)
   }
 
   const handleDragOverFiles = (event: DragEvent<HTMLDivElement>) => {
@@ -643,163 +584,6 @@ export function Artboard() {
     endHistoryTransaction()
   }
 
-  const startShapeDrag = (
-    event: ReactPointerEvent<HTMLDivElement>,
-    layer: LayerState,
-    mode: ShapeDragMode,
-  ) => {
-    event.preventDefault()
-    event.stopPropagation()
-    selectLayer(layer.id)
-    flushHistory()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    shapeDragRef.current = {
-      layerId: layer.id,
-      mode,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startRect: layer.layout.shapeRect ?? { ...DEFAULT_SHAPE_RECT },
-    }
-  }
-
-  const moveShapeDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = shapeDragRef.current
-    if (!drag) return
-    const bounds = layerRefs.current[drag.layerId]?.getBoundingClientRect()
-    if (!bounds) return
-    const dx = (event.clientX - drag.startClientX) / Math.max(1, bounds.width)
-    const dy = (event.clientY - drag.startClientY) / Math.max(1, bounds.height)
-    const start = drag.startRect
-    let { x, y, w, h } = start
-
-    if (drag.mode === 'move') {
-      x = clamp(start.x + dx, 0, 1 - start.w)
-      y = clamp(start.y + dy, 0, 1 - start.h)
-    } else {
-      if (drag.mode.includes('e')) {
-        w = clamp(start.w + dx, MIN_SHAPE_SIZE, 1 - start.x)
-      }
-      if (drag.mode.includes('s')) {
-        h = clamp(start.h + dy, MIN_SHAPE_SIZE, 1 - start.y)
-      }
-      if (drag.mode.includes('w')) {
-        const right = start.x + start.w
-        x = clamp(start.x + dx, 0, right - MIN_SHAPE_SIZE)
-        w = right - x
-      }
-      if (drag.mode.includes('n')) {
-        const bottom = start.y + start.h
-        y = clamp(start.y + dy, 0, bottom - MIN_SHAPE_SIZE)
-        h = bottom - y
-      }
-
-      if (event.ctrlKey || event.metaKey) {
-        const ratio = start.w / Math.max(0.0001, start.h)
-        const centerX = start.x + start.w / 2
-        const centerY = start.y + start.h / 2
-        const horizontalAnchor = drag.mode.includes('w')
-          ? 'right'
-          : drag.mode.includes('e')
-            ? 'left'
-            : 'center'
-        const verticalAnchor = drag.mode.includes('n')
-          ? 'bottom'
-          : drag.mode.includes('s')
-            ? 'top'
-            : 'center'
-        const maxW =
-          horizontalAnchor === 'right'
-            ? start.x + start.w
-            : horizontalAnchor === 'left'
-              ? 1 - start.x
-              : 2 * Math.min(centerX, 1 - centerX)
-        const maxH =
-          verticalAnchor === 'bottom'
-            ? start.y + start.h
-            : verticalAnchor === 'top'
-              ? 1 - start.y
-              : 2 * Math.min(centerY, 1 - centerY)
-        const horizontalDriver = drag.mode.includes('e') || drag.mode.includes('w')
-        const verticalDriver = drag.mode.includes('n') || drag.mode.includes('s')
-        let useWidth = horizontalDriver
-        if (horizontalDriver && verticalDriver) {
-          useWidth =
-            Math.abs((w - start.w) / Math.max(0.0001, start.w)) >=
-            Math.abs((h - start.h) / Math.max(0.0001, start.h))
-        } else if (verticalDriver) {
-          useWidth = false
-        }
-
-        if (useWidth) {
-          w = Math.max(MIN_SHAPE_SIZE, w)
-          h = w / ratio
-          if (h > maxH) {
-            h = maxH
-            w = h * ratio
-          }
-          if (h < MIN_SHAPE_SIZE) {
-            h = MIN_SHAPE_SIZE
-            w = h * ratio
-          }
-        } else {
-          h = Math.max(MIN_SHAPE_SIZE, h)
-          w = h * ratio
-          if (w > maxW) {
-            w = maxW
-            h = w / ratio
-          }
-          if (w < MIN_SHAPE_SIZE) {
-            w = MIN_SHAPE_SIZE
-            h = w / ratio
-          }
-        }
-
-        x =
-          horizontalAnchor === 'right'
-            ? start.x + start.w - w
-            : horizontalAnchor === 'left'
-              ? start.x
-              : centerX - w / 2
-        y =
-          verticalAnchor === 'bottom'
-            ? start.y + start.h - h
-            : verticalAnchor === 'top'
-              ? start.y
-              : centerY - h / 2
-        x = clamp(x, 0, 1 - w)
-        y = clamp(y, 0, 1 - h)
-      }
-    }
-
-    const next: ShapePreview = {
-      layerId: drag.layerId,
-      rect: { x, y, w, h },
-    }
-    shapePreviewRef.current = next
-    if (shapePreviewFrameRef.current) return
-    shapePreviewFrameRef.current = window.requestAnimationFrame(() => {
-      shapePreviewFrameRef.current = 0
-      setShapePreview(shapePreviewRef.current)
-    })
-  }
-
-  const endShapeDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
-    shapeDragRef.current = null
-    if (shapePreviewFrameRef.current) {
-      window.cancelAnimationFrame(shapePreviewFrameRef.current)
-      shapePreviewFrameRef.current = 0
-    }
-    const preview = shapePreviewRef.current
-    shapePreviewRef.current = null
-    if (preview) {
-      setShapeRect(preview.rect)
-      setShapePreview(null)
-    }
-  }
-
   const layerTransformHandles: Array<{
     mode: LayerDragMode
     className: string
@@ -813,7 +597,7 @@ export function Artboard() {
     { mode: 'sw', className: 'left-0 bottom-0 cursor-nesw-resize' },
     { mode: 'w', className: 'left-0 top-1/2 -translate-y-1/2 cursor-ew-resize' },
   ]
-  const shapeTransformHandles = layerTransformHandles
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
@@ -827,7 +611,7 @@ export function Artboard() {
         }}
         onDrop={handleDrop}
       >
-        {hasSource ? (
+        {hasContent ? (
           <div className="relative min-h-full min-w-full p-[22px]">
             <div
               ref={artboardRef}
@@ -838,7 +622,24 @@ export function Artboard() {
                 height: displayHeight,
                 opacity: canvas.opacity,
               }}
+              onClick={() => selectLayer(selectedLayerId)}
             >
+              {frameBackground.source && (
+                <div
+                  data-testid="frame-background"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundImage: `url("${frameBackground.source.url}")`,
+                    backgroundSize: frameBackground.size,
+                    backgroundRepeat: frameBackground.repeat,
+                    backgroundPosition: frameBackground.position,
+                    opacity: frameBackground.opacity,
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
+
               <DndContext
                 sensors={sensors}
                 collisionDetection={collisionDetection}
@@ -849,28 +650,26 @@ export function Artboard() {
               >
                 {layers.map((layer, layerIndex) => {
                   if (!layer.visible) return null
-                  const previewRect =
-                    shapePreview && shapePreview.layerId === layer.id
-                      ? shapePreview.rect
-                      : null
-                  const geometries = previewRect
-                    ? getPaneGeometries(
-                        { ...layer.layout, shapeRect: previewRect },
-                        layer.panes.map((pane) => pane.id),
-                      )
-                    : (layerGeometries.get(layer.id) ?? [])
+                  const geometries = layerGeometries.get(layer.id) ?? []
                   const visiblePanes = layer.panes.slice(0, layer.layout.count)
                   const isSelectedLayer = layer.id === selectedLayerId
                   const composite = compositeSources.get(layer.id) ?? null
                   const sourceImage = layer.source?.image ?? composite
                   const sourceWidth = layer.source?.width ?? composite?.width ?? 0
                   const sourceHeight = layer.source?.height ?? composite?.height ?? 0
-                  const shapeRect =
-                    previewRect ?? layer.layout.shapeRect ?? DEFAULT_SHAPE_RECT
-                  const shapeMode = layer.layout.shapeMode ?? 'independent'
-                  const isOrigin =
-                    layer.layout.orientation === 'shape' && shapeMode !== 'independent'
-                  const fadeMask = fadeMasks.get(layer.id)
+                  const maskDataUrl = maskDataUrls.get(layer.id)
+                  const contentMaskStyle: CSSProperties | undefined = maskDataUrl
+                    ? {
+                        maskImage: `url("${maskDataUrl}")`,
+                        WebkitMaskImage: `url("${maskDataUrl}")`,
+                        maskSize: '100% 100%',
+                        WebkitMaskSize: '100% 100%',
+                        maskRepeat: 'no-repeat',
+                        WebkitMaskRepeat: 'no-repeat',
+                        maskPosition: 'center',
+                        WebkitMaskPosition: 'center',
+                      }
+                    : undefined
                   return (
                     <div
                       key={layer.id}
@@ -885,168 +684,59 @@ export function Artboard() {
                         height: layer.height * zoom,
                         opacity: layer.opacity,
                       }}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        selectLayer(layer.id)
+                      }}
                     >
                       {layer.source && (
-                        <img
-                          src={layer.source.url}
-                          alt=""
-                          draggable={false}
-                          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+                        <div
+                          data-testid={`layer-background-${layerIndex}`}
                           style={{
-                            opacity:
-                              layer.source.kind === 'background'
-                                ? (layer.backgroundOpacity ?? 1)
-                                : 1,
+                            position: 'absolute',
+                            inset: 0,
+                            backgroundImage: `url("${layer.source.url}")`,
+                            backgroundSize: layer.backgroundSize,
+                            backgroundRepeat: layer.backgroundRepeat,
+                            backgroundPosition: layer.backgroundPosition,
+                            opacity: layer.backgroundOpacity,
+                            pointerEvents: 'none',
+                            ...contentMaskStyle,
                           }}
                         />
                       )}
 
                       {sourceImage &&
-                        (isOrigin
-                          ? (() => {
-                              const driverPane =
-                                visiblePanes.find((pane) => pane.effect) ??
-                                visiblePanes[0]
-                              if (!driverPane) return null
-                              const driverIndex = visiblePanes.indexOf(driverPane)
-                              const driverEffect = resolvePaneEffect(
-                                visiblePanes,
-                                driverIndex,
-                                true,
-                              )
-                              const fullGeometry = geometries[1] ?? {
-                                paneId: driverPane.id,
-                                index: 0,
-                                polygon: rectPolygon(FULL_RECT),
-                                bounds: FULL_RECT,
-                                labelCorner: 'top-left' as const,
-                                labelPoint: { x: 0, y: 0 },
+                        visiblePanes.map((pane, index) => {
+                          const geometry = geometries[index]
+                          if (!geometry) return null
+                          return (
+                            <DiagramPane
+                              key={pane.id}
+                              pane={pane}
+                              index={index}
+                              geometry={geometry}
+                              effect={pane.effect}
+                              maskStyle={contentMaskStyle}
+                              image={sourceImage}
+                              imageWidth={sourceWidth}
+                              imageHeight={sourceHeight}
+                              playing={playing}
+                              fps={fps}
+                              artboardWidth={layer.width * zoom}
+                              artboardHeight={layer.height * zoom}
+                              dpr={dpr}
+                              selected={
+                                selection === 'pane' && pane.id === selectedPaneId
                               }
-                              return (
-                                <DiagramPane
-                                  key={driverPane.id}
-                                  pane={driverPane}
-                                  index={0}
-                                  geometry={fullGeometry}
-                                  effect={driverEffect}
-                                  renderGeometry={fullGeometry}
-                                  mask={fadeMask}
-                                  maskRect={FULL_RECT}
-                                  label={t('singleEffect')}
-                                  image={sourceImage}
-                                  imageWidth={sourceWidth}
-                                  imageHeight={sourceHeight}
-                                  playing={playing}
-                                  fps={fps}
-                                  artboardWidth={layer.width * zoom}
-                                  artboardHeight={layer.height * zoom}
-                                  dpr={dpr}
-                                  selected={
-                                    selection === 'pane' &&
-                                    driverPane.id === selectedPaneId
-                                  }
-                                  dropTarget={false}
-                                  onSelect={handleSelectPane}
-                                  onContextMenu={openContextMenu}
-                                  onClear={handleClear}
-                                  onHover={setHoveredPaneId}
-                                />
-                              )
-                            })()
-                          : visiblePanes
-                              .map((pane, index) => ({ pane, index }))
-                              .sort((a, b) =>
-                                layer.layout.orientation === 'shape'
-                                  ? b.index - a.index
-                                  : a.index - b.index,
-                              )
-                              .map(({ pane, index }) => {
-                                const geometry = geometries[index]
-                                if (!geometry) return null
-                                return (
-                                  <DiagramPane
-                                    key={pane.id}
-                                    pane={pane}
-                                    index={index}
-                                    geometry={geometry}
-                                    effect={resolvePaneEffect(
-                                      visiblePanes,
-                                      index,
-                                      layer.layout.orientation === 'shape',
-                                    )}
-                                    renderGeometry={
-                                      layer.layout.orientation === 'shape' &&
-                                      pane.effect?.filter === 'mask'
-                                        ? geometries[index === 0 ? 1 : 0]
-                                        : undefined
-                                    }
-                                    mask={
-                                      layer.layout.orientation === 'shape' &&
-                                      layer.layout.shape === 'custom' &&
-                                      index === 0
-                                        ? layer.layout.customMask
-                                        : undefined
-                                    }
-                                    maskRect={shapeRect}
-                                    image={sourceImage}
-                                    imageWidth={sourceWidth}
-                                    imageHeight={sourceHeight}
-                                    playing={playing}
-                                    fps={fps}
-                                    artboardWidth={layer.width * zoom}
-                                    artboardHeight={layer.height * zoom}
-                                    dpr={dpr}
-                                    selected={
-                                      selection === 'pane' && pane.id === selectedPaneId
-                                    }
-                                    dropTarget={pane.id === dropTargetId}
-                                    onSelect={handleSelectPane}
-                                    onContextMenu={openContextMenu}
-                                    onClear={handleClear}
-                                    onHover={setHoveredPaneId}
-                                  />
-                                )
-                              }))}
-
-                      {isSelectedLayer && layer.layout.orientation === 'shape' && (
-                        <div
-                          data-testid="shape-transform-box"
-                          className="pointer-events-none absolute z-30 border border-dashed border-[#c8ff4d]/80"
-                          style={{
-                            left: `${shapeRect.x * 100}%`,
-                            top: `${shapeRect.y * 100}%`,
-                            width: `${shapeRect.w * 100}%`,
-                            height: `${shapeRect.h * 100}%`,
-                          }}
-                        >
-                          <div
-                            data-testid="shape-move-handle"
-                            onPointerDown={(event) =>
-                              startShapeDrag(event, layer, 'move')
-                            }
-                            onPointerMove={moveShapeDrag}
-                            onPointerUp={endShapeDrag}
-                            onPointerCancel={endShapeDrag}
-                            className="pointer-events-auto absolute left-1/2 top-1/2 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full border border-[#080a09] bg-[#c8ff4d] text-[#0b0f0a] active:cursor-grabbing"
-                            title={t('shapes')}
-                          >
-                            <Move size={11} />
-                          </div>
-                          {shapeTransformHandles.map((handle) => (
-                            <div
-                              key={handle.mode}
-                              data-testid={`shape-resize-${handle.mode}`}
-                              onPointerDown={(event) =>
-                                startShapeDrag(event, layer, handle.mode)
-                              }
-                              onPointerMove={moveShapeDrag}
-                              onPointerUp={endShapeDrag}
-                              onPointerCancel={endShapeDrag}
-                              className={`pointer-events-auto absolute h-2.5 w-2.5 rounded-sm border border-[#080a09] bg-[#c8ff4d] ${handle.className}`}
+                              dropTarget={pane.id === dropTargetId}
+                              onSelect={handleSelectPane}
+                              onContextMenu={openContextMenu}
+                              onClear={handleClear}
+                              onHover={setHoveredPaneId}
                             />
-                          ))}
-                        </div>
-                      )}
+                          )
+                        })}
 
                       {isSelectedLayer && selectedGeometries.length > 0 && (
                         <svg
@@ -1081,24 +771,11 @@ export function Artboard() {
                               />
                             )
                           })}
-                          {selectedDiagonalLines.map(({ index, line }) => (
-                            <line
-                              key={`diagonal-${index}`}
-                              x1={line.start.x * 100}
-                              y1={line.start.y * 100}
-                              x2={line.end.x * 100}
-                              y2={line.end.y * 100}
-                              stroke="rgba(200,255,77,0.35)"
-                              strokeWidth={0.7}
-                              vectorEffect="non-scaling-stroke"
-                            />
-                          ))}
                         </svg>
                       )}
 
                       {isSelectedLayer &&
                         layer.layout.orientation !== 'diagonal' &&
-                        layer.layout.orientation !== 'shape' &&
                         layer.layout.cuts.map((cut, index) => (
                           <div
                             key={index}
@@ -1314,7 +991,7 @@ export function Artboard() {
                 <button
                   type="button"
                   data-testid="empty-background-color"
-                  onClick={() => handleBackground('color')}
+                  onClick={() => handleFrameBackground('color')}
                   className="inline-flex items-center gap-2 rounded border border-[#2b322d] bg-[#151917] px-3 py-1.5 text-[11px] text-[#b7c0b7] transition hover:border-[#c8ff4d]/50 hover:text-[#eef7db]"
                 >
                   <Palette size={14} />
@@ -1323,7 +1000,7 @@ export function Artboard() {
                 <button
                   type="button"
                   data-testid="empty-background-gradient"
-                  onClick={() => handleBackground('gradient')}
+                  onClick={() => handleFrameBackground('gradient')}
                   className="inline-flex items-center gap-2 rounded border border-[#2b322d] bg-[#151917] px-3 py-1.5 text-[11px] text-[#b7c0b7] transition hover:border-[#c8ff4d]/50 hover:text-[#eef7db]"
                 >
                   <Opacity size={14} />

@@ -1,11 +1,44 @@
-/** Inspector de la capa seleccionada: fuente y transformación. */
+/** Inspector de la capa seleccionada: fuente, fondo CSS, división y máscara. */
 import { useRef, useState } from 'react'
 import { ImagePlus, Palette, Opacity, RotateCcw } from 'lucide-react'
 import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
 import { DEFAULT_BACKGROUND } from '@/lib/background'
 import { BackgroundEditor } from '@/components/editor/BackgroundEditor'
-import type { LayerState } from '@/lib/types'
+import { LayerMaskPanel } from '@/components/editor/LayerMaskPanel'
+import type { BackgroundRepeat, BackgroundSize, LayerState } from '@/lib/types'
+
+function SelectInput({
+  label,
+  value,
+  options,
+  onChange,
+  testId,
+}: {
+  label: string
+  value: string
+  options: Array<{ value: string; label: string }>
+  onChange: (value: string) => void
+  testId?: string
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[10px] text-[#7f8a81]">{label}</span>
+      <select
+        data-testid={testId}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="term-input w-full"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 
 function NumberInput({
   label,
@@ -152,13 +185,11 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
     (state) => state.setLayerBackgroundOpacity,
   )
   const clearLayerSource = useEditorStore((state) => state.clearLayerSource)
+  const setLayerBackgroundCss = useEditorStore((state) => state.setLayerBackgroundCss)
   const loadImage = useEditorStore((state) => state.loadImage)
   const setBackground = useEditorStore((state) => state.setBackground)
   const canvas = useEditorStore((state) => state.canvas)
   const fileRef = useRef<HTMLInputElement>(null)
-  const singleEffect =
-    layer.layout.orientation === 'shape' &&
-    (layer.layout.shapeMode ?? 'independent') !== 'independent'
 
   const sourceAspect = layer.source
     ? layer.source.width / Math.max(1, layer.source.height)
@@ -207,16 +238,12 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#8d978f]">
-            {t('layerSource')}
+            {t('layers')}
           </h2>
           <div className="mt-1 truncate text-[11px] text-[#d7ddd5]">{layer.name}</div>
         </div>
         <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#69736b]">
-          {singleEffect
-            ? t('singleEffect')
-            : `${layer.layout.count} ${
-                layer.layout.count === 1 ? t('panel') : t('panes')
-              }`}
+          {`${layer.layout.count} ${layer.layout.count === 1 ? t('panel') : t('panes')}`}
         </span>
       </div>
 
@@ -407,6 +434,69 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
               <ImagePlus size={13} />
               {t('changeToImage')}
             </button>
+            <button
+              type="button"
+              data-testid="layer-clear-source"
+              onClick={() => clearLayerSource(layer.id)}
+              className="term-secondary-button"
+            >
+              {t('clearLayerSource')}
+            </button>
+          </div>
+        )}
+
+        {layer.source && (
+          <div className="mt-3 flex flex-col gap-2 border-t border-[#252b27] pt-3">
+            <SelectInput
+              label={t('backgroundSize')}
+              testId="layer-background-size"
+              value={layer.backgroundSize}
+              options={[
+                { value: 'cover', label: 'cover' },
+                { value: 'contain', label: 'contain' },
+                { value: 'auto', label: 'auto' },
+              ]}
+              onChange={(value) =>
+                setLayerBackgroundCss(layer.id, {
+                  backgroundSize: value as BackgroundSize,
+                })
+              }
+            />
+            <SelectInput
+              label={t('backgroundRepeat')}
+              testId="layer-background-repeat"
+              value={layer.backgroundRepeat}
+              options={[
+                { value: 'no-repeat', label: 'no-repeat' },
+                { value: 'repeat', label: 'repeat' },
+                { value: 'repeat-x', label: 'repeat-x' },
+                { value: 'repeat-y', label: 'repeat-y' },
+              ]}
+              onChange={(value) =>
+                setLayerBackgroundCss(layer.id, {
+                  backgroundRepeat: value as BackgroundRepeat,
+                })
+              }
+            />
+            <SelectInput
+              label={t('backgroundPosition')}
+              testId="layer-background-position"
+              value={layer.backgroundPosition}
+              options={[
+                { value: 'center', label: 'center' },
+                { value: 'top left', label: 'top left' },
+                { value: 'top center', label: 'top center' },
+                { value: 'top right', label: 'top right' },
+                { value: 'center left', label: 'center left' },
+                { value: 'center right', label: 'center right' },
+                { value: 'bottom left', label: 'bottom left' },
+                { value: 'bottom center', label: 'bottom center' },
+                { value: 'bottom right', label: 'bottom right' },
+              ]}
+              onChange={(backgroundPosition) =>
+                setLayerBackgroundCss(layer.id, { backgroundPosition })
+              }
+            />
             <label className="block">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <span className="text-[11px] text-[#b7c0b7]">
@@ -440,18 +530,14 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
                 className="term-range w-full"
               />
             </label>
-            <button
-              type="button"
-              data-testid="layer-clear-source"
-              onClick={() => clearLayerSource(layer.id)}
-              className="term-secondary-button"
-            >
-              {t('clearLayerSource')}
-            </button>
-            <BackgroundEditor layerId={layer.id} inline key={layer.id} />
+            {layer.source.kind === 'background' && (
+              <BackgroundEditor layerId={layer.id} inline key={layer.id} />
+            )}
           </div>
         )}
       </section>
+
+      <LayerMaskPanel layerId={layer.id} mask={layer.mask} />
 
       <input
         ref={fileRef}

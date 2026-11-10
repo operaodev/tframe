@@ -1,6 +1,6 @@
 # TFrame
 
-Editor de fotografía que convierte una imagen en un mosaico con efectos independientes por panel, animaciones deterministas y exportación a GIF, vídeo WebM, imagen y código HTML/CSS/React.
+Editor de fotografía que convierte una imagen en un mosaico con efectos independientes por panel, máscaras de capa, animaciones deterministas y exportación a GIF, vídeo WebM, imagen y código HTML/CSS/React.
 
 La app es local: no hay login, backend ni subida de archivos a ningún servidor.
 
@@ -59,17 +59,18 @@ pnpm exec playwright install chromium
 
 - **Home de producto con demo en vivo**: comparación diagonal entre la fotografía original y el efecto, con filtro, paleta y slash arrastrables.
 - **Tema claro y oscuro en la home**: toggle en la cabecera, persistencia en `localStorage` y tokens semánticos (`--tf-*`) definidos en `src/index.css`.
-- **Fuente de imagen o fondo**: puedes cargar una fotografía o empezar con un color sólido o un degradado. Los efectos se aplican igual sobre el fondo generado.
-- **Editor de fondo**: cuando la fuente no es una imagen, aparece un botón encima del lienzo para cambiar color, tipo de degradado (lineal o radial), múltiples paradas de color, posiciones y ángulo.
-- **Proyecto con capas**: cada capa tiene su propia fuente (imagen, color o degradado), su distribución de paneles y sus efectos. El orden de capas es libre y se apilan de abajo hacia arriba.
-- **Transformación por capa**: posición y tamaño en píxeles; las capas pueden quedar parcialmente fuera del lienzo. Se mueven y redimensionan con handles sobre el lienzo o desde el inspector.
-- **Inspector de capa en la barra izquierda**: fuente, opacidad, visibilidad y transformación de la capa seleccionada, situado encima de “Distribución”. El contenido se edita ahí mismo, sin modales.
+- **Frame con fondo propio**: el frame ocupa el 100% del lienzo y tiene un fondo independiente del canvas: imagen, color sólido o degradado.
+- **Opciones CSS de fondo**: `background-size` (cover, contain, auto), `repeat` y `position` se aplican al frame y a cada capa.
+- **Editor de fondo**: color, degradado lineal o radial, paradas de color, posiciones y ángulo; se edita inline en el inspector.
+- **Proyecto con capas**: cada capa tiene su propia fuente (imagen, color o degradado), su fondo con opciones CSS, su división de paneles y sus efectos.
+- **Transformación por capa**: posición y tamaño en píxeles o porcentaje; las capas pueden quedar parcialmente fuera del lienzo. Se mueven y redimensionan con handles sobre el lienzo o desde el inspector.
+- **Inspector izquierdo único**: al seleccionar una capa muestra las opciones de capa y división; al seleccionar un panel muestra el inspector de ese efecto, con botón para volver a la capa.
 - **Imagen de capa**: opciones para conservar la proporción original y cambiar entre imagen y fondo. El fondo se edita inline como color o degradado.
 - **Ancho/alto en px o %**: cada dimensión de la capa puede usar píxeles o porcentaje del lienzo de forma independiente.
 - **Reset individual**: X, Y, ancho y alto tienen su propio botón de restablecer.
 - **Efectos sobre efectos**: una capa vacía con paneles usa como fuente la composición de las capas inferiores; permite aplicar distorsión, glass, etc. sobre un resultado anterior.
 - **Capa con fondo vacío**: cualquier capa puede quedarse sin imagen ni fondo y seguir existiendo en la pila.
-- **Opacidad de fondo**: los fondos de color y degradado tienen su propia opacidad, independiente de la opacidad de capa.
+- **Opacidad del fondo**: el fondo del frame y el de cada capa tienen opacidad propia, independiente de la opacidad de la capa.
 - **Aspecto del proyecto**: cambia el tamaño del lienzo sin redimensionar ni deformar las capas existentes.
 - **Persistencia local con IndexedDB**: proyectos, versiones y configuración se guardan en el navegador.
 - **Autosave y versiones**: guardado automático, versión manual y auto-versiones configurables.
@@ -81,22 +82,21 @@ pnpm exec playwright install chromium
 - **Controles globales**: ancho, alto, aspecto, opacidad global y reset del proyecto.
 - **Zoom del lienzo**: botones `−` / `+`, porcentaje editable, ajustar al espacio, `Ctrl/Cmd + rueda` y atajos `Ctrl/Cmd + +`, `-`, `0`. El zoom solo afecta a la vista.
 - **Capas reordenables con drag & drop**: arrastra una capa en la lista para cambiar su orden de apilado.
-- **De 0 a 4 paneles por capa**: una capa en distribución puede quedarse sin paneles; las opciones de orientación y diagonal solo aparecen con 2 o más paneles.
-- **Controles de reproducción en la barra izquierda**: botón de play/pausa, estado y FPS encima de “Distribución”, sin barra sobre el lienzo.
+- **De 1 a 4 paneles por capa**: la división mínima es 1; las opciones de orientación y diagonal solo aparecen con 2 o más paneles.
+- **Controles de reproducción en la barra izquierda**: botón de play/pausa, estado y FPS.
 - **Un panel al iniciar**: la orientación solo aparece cuando hay más de un panel.
 - **Layouts preset de 1 a 4 paneles**: vertical (columnas), horizontal (filas) o diagonal.
 - **Diagonales para cualquier cantidad de paneles**: los paneles se reparten en bandas diagonales paralelas. Se puede invertir la dirección y mover cada corte.
-- **Distribución ajustable**: arrastra los divisores en el lienzo o usa los controles de la izquierda. Al ampliar un panel, el vecino se reduce.
+- **Distribución ajustable**: arrastra los divisores en el lienzo o usa los controles del inspector. Al ampliar un panel, el vecino se reduce.
 - **Cada corte tiene su propio botón de restablecer**, además del botón general.
 - **Intercambiar paneles con drag & drop**: arrastra un panel por su etiqueta y suéltalo sobre otro para intercambiar sus configuraciones, con overlay animado y resaltado del panel destino.
-- **Recortes de forma**: el selector de paneles incluye **X** (sin paneles), `1`-`4` y los iconos de **círculo**, **estrella**, **triángulo** y **corazón**. Al elegir una forma se crean dos paneles (forma y área restante) y la forma empieza como un cuadrado 1:1.
-- **Forma personalizada**: importa un PNG con transparencia con el botón de carga del selector. Se usa como `mask-image`; las zonas transparentes se convierten en huecos y las opacas muestran el efecto del panel. Al importarla adopta la proporción de la imagen.
-- **Forma móvil y redimensionable**: arrastra el handle central para moverla o los handles de borde y esquina para cambiar su tamaño. La estrella y el corazón se ajustan a los extremos de su recuadro. Mantén `Ctrl`/`Cmd` al redimensionar para conservar la proporción actual de la forma (por ejemplo, si la convertiste en cuadrado, sigue cuadrada).
-- **Composición de forma**: tres modos. **Independiente**: la forma y el resto usan efectos separados. **Fuera → dentro**: un único efecto entra desde fuera y se desvanece dentro de la forma. **Dentro → fuera**: un único efecto se concentra en la forma y se esparce por el lienzo. Los dos modos de origen comparten un slider de desvanecimiento/esparcimiento.
-- **Efecto máscara**: disponible en el modo **Independiente** de los recortes de forma. El panel de la forma copia el efecto del otro panel, de modo que el filtro se extiende sin costura por todo el recorte. Cada panel también puede usar un efecto propio distinto.
-- **Interfaz bloqueada sin imagen**: hasta subir una foto no aparecen el layout, el inspector ni la barra de reproducción. Al cargarla, los laterales entran deslizándose desde la izquierda y la derecha, y la barra superior cae desde debajo del header sin taparlo.
+- **Máscara de capa**: activa una máscara por capa con forma (círculo, estrella, triángulo o corazón), PNG personalizado o degradado radial/lineal.
+- **Gradiente de máscara**: usa `from`, `via` y `to`. `via` controla el esparcimiento; en modo fuera su opacidad se mantiene al 100% y `from`/`to` varían.
+- **Mismo desvanecimiento en formas y PNG**: el esparcimiento y las opacidades se aplican también a las máscaras de forma y personalizadas.
+- **La máscara afecta a toda la capa**: recorta el fondo combinado y todos los paneles/efectos de la capa.
+- **Lienzo siempre disponible**: el inspector izquierdo y la barra de zoom están visibles; el estado vacío invita a subir una foto o crear un fondo.
 - **Cada panel ocupa todo el artboard**: el efecto se renderiza a tamaño completo y se recorta a su región visible. Cambiar la distribución no redimensiona los canvas ni reinicia la animación.
-- **Inspector a la derecha**: cada panel tiene su propia configuración independiente.
+- **Inspector izquierdo único**: cada panel tiene su propia configuración independiente y se vuelve a la capa con el botón de retroceso.
 - **Efecto por panel**: selector entre “No aplicar efecto”, **PixelArt** (bloques de píxel reales), **Matrix** (lluvia de caracteres), **ASCII** (caracteres personalizados), **Distorsión de píxeles** (glitch y bandas desplazadas), **Ladrillos** (mosaico voxel con juntas y bisel), **Matriz LED** (focos circulares), **Vidrio prismático** (fragmentos geométricos), **Cámara térmica** (mapa de calor) y **CRT** (monitor con aberración y máscara).
 - **Opacidad por panel**: mezcla el efecto con la fotografía original sin afectar a los controles del panel.
 - **Matrix**: la semilla y la intensidad siguen aplicando; las luces ahora son estelas de caracteres que caen.
@@ -135,8 +135,10 @@ src/
 │  │  ├─ DiagramPane.tsx
 │  │  ├─ TerminalEffect.tsx
 │  │  ├─ ProjectPanel.tsx
+│  │  ├─ FrameInspector.tsx
 │  │  ├─ LayersPanel.tsx
 │  │  ├─ LayerInspector.tsx
+│  │  ├─ LayerMaskPanel.tsx
 │  │  ├─ CanvasToolbar.tsx
 │  │  ├─ LayoutPanel.tsx
 │  │  ├─ EffectInspector.tsx
@@ -167,7 +169,7 @@ src/
 └─ index.css               # Tailwind y tokens
 ```
 
-Cada panel es un componente `TerminalEffect` con su propio canvas y renderer. El canvas mide lo mismo que el artboard para todos los paneles; la región visible se define con `clip-path` o `mask-image`. La exportación reutiliza el mismo motor (`SceneRenderer`) a la resolución de salida, dibuja la fotografía original como capa base y compone cada panel recortado encima.
+Cada panel es un componente `TerminalEffect` con su propio canvas y renderer. El canvas mide lo mismo que el artboard para todos los paneles; la región visible se define con `clip-path`. La máscara de capa se aplica con `mask-image` sobre el fondo y cada panel. La exportación reutiliza el mismo motor (`SceneRenderer`) a la resolución de salida, dibuja el fondo del frame y las capas con sus opciones CSS y aplica la máscara al resultado combinado de cada capa.
 
 ## Documentación por carpeta
 

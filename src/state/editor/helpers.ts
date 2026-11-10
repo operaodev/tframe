@@ -1,15 +1,16 @@
-import type {
+﻿import type {
   EffectId,
+  FrameBackground,
+  LayerMask,
   LayerSource,
   LayerState,
-  LayoutState,
   PaneState,
   PresetId,
   ProjectCanvas,
 } from '@/lib/types'
 import { createDefaultEffect } from '@/lib/ascii/presets'
 import { createId, randomSeed } from '@/lib/random'
-import { createLayout } from '@/lib/layout/layout'
+import { createLayout, DEFAULT_SHAPE_RECT } from '@/lib/layout/layout'
 
 const INITIAL_PANES: Array<{ preset: PresetId; filter: EffectId }> = [
   { preset: 'matrix-green', filter: 'matrix' },
@@ -22,6 +23,38 @@ export const INITIAL_CANVAS: ProjectCanvas = {
   width: 1600,
   height: 900,
   opacity: 1,
+}
+
+export const DEFAULT_LAYER_MASK: LayerMask = {
+  enabled: false,
+  kind: 'shape',
+  mode: 'inside',
+  shape: 'circle',
+  rect: { ...DEFAULT_SHAPE_RECT },
+  customMask: null,
+  gradientMode: 'radial',
+  gradientAngle: 135,
+  from: 1,
+  via: 1,
+  to: 0,
+  spread: 0.5,
+}
+
+export const DEFAULT_FRAME_BACKGROUND: FrameBackground = {
+  source: null,
+  opacity: 1,
+  size: 'cover',
+  repeat: 'no-repeat',
+  position: 'center',
+}
+
+/** Copia una máscara para que las capas no compartan sus estructuras. */
+export function cloneLayerMask(mask: LayerMask): LayerMask {
+  return {
+    ...mask,
+    rect: { ...mask.rect },
+    customMask: mask.customMask ? { ...mask.customMask } : null,
+  }
 }
 
 /** Crea los cuatro paneles iniciales con efectos por defecto. */
@@ -53,8 +86,12 @@ export function createLayer(
     heightUnit: 'px',
     source,
     backgroundOpacity: 1,
+    backgroundSize: 'cover',
+    backgroundRepeat: 'no-repeat',
+    backgroundPosition: 'center',
     lockAspect: false,
     layout: createLayout(1, 'vertical', 'down'),
+    mask: cloneLayerMask(DEFAULT_LAYER_MASK),
     panes,
     selectedPaneId: panes[0].id,
   }
@@ -88,31 +125,4 @@ export function selectedVisiblePane(
   const visible = panes.slice(0, count)
   if (visible.some((pane) => pane.id === currentId)) return currentId
   return visible[0]?.id ?? panes[0].id
-}
-
-/**
- * Los paneles de máscara solo tienen sentido dentro de un recorte de forma.
- * Al salir del modo forma se sustituyen por el efecto que copiaban.
- */
-export function resolveMaskPanes(panes: PaneState[]): PaneState[] {
-  if (!panes.some((pane) => pane.effect?.filter === 'mask')) return panes
-  return panes.map((pane, index) => {
-    if (pane.effect?.filter !== 'mask') return pane
-    const sibling = panes[index === 0 ? 1 : 0]
-    if (!sibling?.effect || sibling.effect.filter === 'mask') {
-      return { ...pane, effect: null }
-    }
-    return {
-      ...pane,
-      effect: { ...sibling.effect, params: { ...sibling.effect.params } },
-    }
-  })
-}
-
-/** Relación de aspecto en píxeles de la forma actual. */
-export function shapeAspectFor(layout: LayoutState): number {
-  if (layout.shape === 'custom' && layout.customMask) {
-    return layout.customMask.width / Math.max(1, layout.customMask.height)
-  }
-  return 1
 }

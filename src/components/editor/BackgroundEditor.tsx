@@ -34,20 +34,27 @@ function ColorInput({
 
 export function BackgroundEditor({
   layerId,
+  target = 'layer',
   onClose,
   inline = false,
 }: {
-  layerId: string
+  layerId?: string
+  target?: 'layer' | 'frame'
   onClose?: () => void
   inline?: boolean
 }) {
   const { t } = useI18n()
-  const background = useEditorStore(
-    (state) =>
-      state.layers.find((layer) => layer.id === layerId)?.source?.background ??
-      DEFAULT_BACKGROUND,
+  const isFrame = target === 'frame'
+  const background = useEditorStore((state) =>
+    isFrame
+      ? (state.frameBackground.source?.background ?? DEFAULT_BACKGROUND)
+      : (state.layers.find((layer) => layer.id === layerId)?.source?.background ??
+        DEFAULT_BACKGROUND),
   )
   const setBackground = useEditorStore((state) => state.setBackground)
+  const setFrameBackgroundConfig = useEditorStore(
+    (state) => state.setFrameBackgroundConfig,
+  )
   const [draft, setDraft] = useState<BackgroundConfig>(background)
   const draftRef = useRef(draft)
   const timerRef = useRef(0)
@@ -61,15 +68,21 @@ export function BackgroundEditor({
       if (timerRef.current) {
         window.clearTimeout(timerRef.current)
         timerRef.current = 0
-        const exists = useEditorStore
-          .getState()
-          .layers.some((layer) => layer.id === layerId)
-        if (exists) {
-          void setBackground(draftRef.current, layerId)
+        const state = useEditorStore.getState()
+        const source = isFrame
+          ? state.frameBackground.source
+          : state.layers.find((layer) => layer.id === layerId)?.source
+        // Solo se guarda si el destino sigue siendo un fondo generado.
+        if (source?.kind === 'background') {
+          if (isFrame) {
+            void setFrameBackgroundConfig(draftRef.current)
+          } else if (layerId) {
+            void setBackground(draftRef.current, layerId)
+          }
         }
       }
     }
-  }, [layerId, setBackground])
+  }, [layerId, isFrame, setBackground, setFrameBackgroundConfig])
 
   const apply = (patch: Partial<BackgroundConfig>) => {
     const next = { ...draft, ...patch }
@@ -77,7 +90,11 @@ export function BackgroundEditor({
     if (timerRef.current) window.clearTimeout(timerRef.current)
     timerRef.current = window.setTimeout(() => {
       timerRef.current = 0
-      void setBackground(next, layerId)
+      if (isFrame) {
+        void setFrameBackgroundConfig(next)
+      } else if (layerId) {
+        void setBackground(next, layerId)
+      }
     }, 60)
   }
 

@@ -1,8 +1,9 @@
-/** Shell del editor: barra superior, laterales y lienzo. */
+/** Shell del editor: barra superior, inspector izquierdo único y lienzo. */
 import { useEffect } from 'react'
 import { useEditorStore } from '@/state/editorStore'
 import { Topbar } from '@/components/editor/Topbar'
 import { ProjectPanel } from '@/components/editor/ProjectPanel'
+import { FrameInspector } from '@/components/editor/FrameInspector'
 import { LayersPanel } from '@/components/editor/LayersPanel'
 import { LayerInspector } from '@/components/editor/LayerInspector'
 import { LayoutPanel } from '@/components/editor/LayoutPanel'
@@ -13,12 +14,16 @@ import { Artboard } from '@/components/editor/Artboard'
 import { ExportDialog } from '@/components/editor/ExportDialog'
 
 export function Editor() {
-  const hasSource = useEditorStore((state) => state.layers.some((layer) => layer.source))
-  const selectedLayer = useEditorStore((state) =>
-    state.layers.find((layer) => layer.id === state.selectedLayerId),
-  )
+  const layers = useEditorStore((state) => state.layers)
+  const selectedLayerId = useEditorStore((state) => state.selectedLayerId)
+  const selectedPaneId = useEditorStore((state) => state.selectedPaneId)
+  const selection = useEditorStore((state) => state.selection)
   const exportOpen = useEditorStore((state) => state.exportOpen)
   const loadImage = useEditorStore((state) => state.loadImage)
+
+  const selectedLayer = layers.find((layer) => layer.id === selectedLayerId) ?? layers[0]
+  const selectedPane = selectedLayer?.panes.find((pane) => pane.id === selectedPaneId)
+  const showEffectInspector = selection === 'pane' && selectedPane !== undefined
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
@@ -49,52 +54,47 @@ export function Editor() {
       <div className="flex min-h-0 flex-1">
         <aside
           data-testid="layout-sidebar"
-          className={`sidebar-shell shrink-0 overflow-hidden border-r bg-[#0f1311] ${
-            hasSource ? 'border-[#252b27]' : 'border-transparent'
-          }`}
-          style={{ width: hasSource ? 288 : 0 }}
+          className="sidebar-shell shrink-0 overflow-hidden border-r border-[#252b27] bg-[#0f1311]"
+          style={{ width: 340 }}
         >
-          {hasSource && (
+          <div
+            data-testid="layout-controls"
+            className="sidebar-enter-left term-scroll flex h-full w-[340px] flex-col gap-5 overflow-y-auto p-4"
+          >
+            <PlaybackPanel />
+            <ProjectPanel />
+            <FrameInspector />
+            <LayersPanel />
+
             <div
-              data-testid="layout-controls"
-              className="sidebar-enter-left term-scroll flex h-full w-[288px] flex-col gap-5 overflow-y-auto p-4"
+              data-testid="inspector-controls"
+              className="flex flex-col gap-5 border-t border-[#252b27] pt-4"
             >
-              <PlaybackPanel />
-              <ProjectPanel />
-              <LayersPanel />
-              {selectedLayer && <LayerInspector layer={selectedLayer} />}
-              <LayoutPanel />
-              <div className="mt-auto pt-4 text-[9px] uppercase tracking-[0.18em] text-[#525c54]">
-                TFrame · v0.2
-              </div>
+              {showEffectInspector ? (
+                <EffectInspector />
+              ) : (
+                selectedLayer && (
+                  <>
+                    <LayerInspector layer={selectedLayer} />
+                    <LayoutPanel />
+                  </>
+                )
+              )}
             </div>
-          )}
+
+            <div className="mt-auto pt-4 text-[9px] uppercase tracking-[0.18em] text-[#525c54]">
+              TFrame · frame
+            </div>
+          </div>
         </aside>
 
         <main
           data-testid="workspace-main"
           className="relative flex min-w-0 flex-1 flex-col"
         >
-          {hasSource && <CanvasToolbar />}
+          <CanvasToolbar />
           <Artboard />
         </main>
-
-        <aside
-          data-testid="inspector-sidebar"
-          className={`sidebar-shell shrink-0 overflow-hidden border-l bg-[#0f1311] ${
-            hasSource ? 'border-[#252b27]' : 'border-transparent'
-          }`}
-          style={{ width: hasSource ? 322 : 0 }}
-        >
-          {hasSource && selectedLayer && (
-            <div
-              data-testid="inspector-controls"
-              className="sidebar-enter-right term-scroll h-full w-[322px] overflow-y-auto p-4"
-            >
-              <EffectInspector />
-            </div>
-          )}
-        </aside>
       </div>
 
       {exportOpen && <ExportDialog />}

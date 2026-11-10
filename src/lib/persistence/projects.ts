@@ -89,14 +89,14 @@ export async function saveConfig(config: AppConfig): Promise<void> {
 
 interface ProjectFile {
   format: 'tframe-project'
-  schemaVersion: 1
+  schemaVersion: 4
   exportedAt: string
   project: ProjectDocument
 }
 
 interface ProjectsFile {
   format: 'tframe-projects'
-  schemaVersion: 1
+  schemaVersion: 4
   exportedAt: string
   projects: ProjectDocument[]
 }
@@ -104,7 +104,7 @@ interface ProjectsFile {
 export function exportProjectJson(project: ProjectRecord): string {
   const file: ProjectFile = {
     format: 'tframe-project',
-    schemaVersion: 1,
+    schemaVersion: 4,
     exportedAt: new Date().toISOString(),
     project: project.document,
   }
@@ -114,7 +114,7 @@ export function exportProjectJson(project: ProjectRecord): string {
 export function exportAllProjectsJson(projects: ProjectRecord[]): string {
   const file: ProjectsFile = {
     format: 'tframe-projects',
-    schemaVersion: 1,
+    schemaVersion: 4,
     exportedAt: new Date().toISOString(),
     projects: projects.map((project) => project.document),
   }
@@ -125,11 +125,12 @@ function isProjectDocument(value: unknown): value is ProjectDocument {
   if (!value || typeof value !== 'object') return false
   const doc = value as ProjectDocument
   return (
-    doc.schemaVersion === 1 &&
+    doc.schemaVersion === 4 &&
     doc.type === 'LAB' &&
     Array.isArray(doc.layers) &&
     typeof doc.canvas?.width === 'number' &&
-    typeof doc.canvas?.height === 'number'
+    typeof doc.canvas?.height === 'number' &&
+    typeof doc.frameBackground === 'object'
   )
 }
 

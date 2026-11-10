@@ -1,11 +1,12 @@
 /** Exportación de imagen estática PNG/WebP. */
 import { SceneRenderer } from '@/lib/effects/SceneRenderer'
-import type { LayerState } from '@/lib/types'
+import type { FrameBackground, LayerState } from '@/lib/types'
 
 export type StillFormat = 'png' | 'webp'
 
 export interface StillExportOptions {
   layers: LayerState[]
+  frameBackground?: FrameBackground
   projectWidth: number
   projectHeight: number
   opacity: number
@@ -19,6 +20,7 @@ export interface StillExportOptions {
 export function exportStill(options: StillExportOptions): Promise<Blob> {
   const scene = new SceneRenderer({
     layers: options.layers,
+    frameBackground: options.frameBackground,
     projectWidth: options.projectWidth,
     projectHeight: options.projectHeight,
     opacity: options.opacity,

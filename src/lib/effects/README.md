@@ -6,7 +6,7 @@ Motor de efectos por panel.
 - `types.ts`: contrato `EffectRenderer`.
 - `CanvasEffect.ts`: ciclo de vida común del canvas.
 - Un archivo por efecto: `PixelArt`, `Matrix`, `Ascii`, `PixelSort`, `Brick`, `Led`, `Glass`, `Thermal`, `Crt`, `Mask`.
-- `SceneRenderer.ts`: composición de capas y paneles.
+- `SceneRenderer.ts`: composición de fondo del frame, capas, paneles y máscaras de capa.
 - `brickPainter.ts` / `brick.worker.ts`: pintado y animación de ladrillos.
 
 ## Añadir un efecto

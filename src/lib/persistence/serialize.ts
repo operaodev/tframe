@@ -2,12 +2,20 @@
 import { createBackgroundImage } from '@/lib/background'
 import { ensureShapeMaskImage } from '@/lib/layout/maskShape'
 import type {
+  FrameBackground,
+  FrameBackgroundDocument,
   LayerDocument,
   LayerSource,
+  LayerSourceDocument,
   LayerState,
   ProjectCanvas,
   ProjectDocument,
 } from '@/lib/types'
+import {
+  DEFAULT_FRAME_BACKGROUND,
+  DEFAULT_LAYER_MASK,
+  cloneLayerMask,
+} from '@/state/editor/helpers'
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -33,67 +41,24 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
   return image
 }
 
-export async function serializeProject(
-  name: string,
-  canvas: ProjectCanvas,
-  layers: LayerState[],
-): Promise<ProjectDocument> {
-  const docs: LayerDocument[] = []
-  for (const layer of layers) {
-    let source = null
-    if (layer.source) {
-      source = {
-        kind: layer.source.kind,
-        dataUrl: await urlToDataUrl(layer.source.url),
-        name: layer.source.name,
-        width: layer.source.width,
-        height: layer.source.height,
-        background: layer.source.background
-          ? { ...layer.source.background, stops: [...layer.source.background.stops] }
-          : null,
-      }
-    }
-    docs.push({
-      id: layer.id,
-      name: layer.name,
-      visible: layer.visible,
-      opacity: layer.opacity,
-      x: layer.x,
-      y: layer.y,
-      width: layer.width,
-      height: layer.height,
-      widthUnit: layer.widthUnit ?? 'px',
-      heightUnit: layer.heightUnit ?? 'px',
-      source,
-      backgroundOpacity: layer.backgroundOpacity ?? 1,
-      lockAspect: layer.lockAspect ?? false,
-      layout: {
-        ...layer.layout,
-        cuts: [...layer.layout.cuts],
-        shapeRect: layer.layout.shapeRect ? { ...layer.layout.shapeRect } : undefined,
-        customMask: layer.layout.customMask ? { ...layer.layout.customMask } : undefined,
-      },
-      panes: layer.panes.map((pane) => ({
-        ...pane,
-        effect: pane.effect
-          ? { ...pane.effect, params: { ...pane.effect.params } }
-          : null,
-      })),
-      selectedPaneId: layer.selectedPaneId,
-    })
-  }
-
+async function serializeSource(
+  source: LayerSource | null,
+): Promise<LayerSourceDocument | null> {
+  if (!source) return null
   return {
-    schemaVersion: 1,
-    type: 'LAB',
-    name,
-    canvas: { ...canvas },
-    layers: docs,
+    kind: source.kind,
+    dataUrl: await urlToDataUrl(source.url),
+    name: source.name,
+    width: source.width,
+    height: source.height,
+    background: source.background
+      ? { ...source.background, stops: [...source.background.stops] }
+      : null,
   }
 }
 
 async function hydrateSource(
-  source: LayerDocument['source'],
+  source: LayerSourceDocument | null,
 ): Promise<LayerSource | null> {
   if (!source) return null
   if (source.kind === 'background' && source.background) {
@@ -120,26 +85,91 @@ async function hydrateSource(
   }
 }
 
-export async function hydrateProject(
-  doc: ProjectDocument,
-): Promise<{ canvas: ProjectCanvas; layers: LayerState[] }> {
+export async function serializeProject(
+  name: string,
+  canvas: ProjectCanvas,
+  frameBackground: FrameBackground,
+  layers: LayerState[],
+): Promise<ProjectDocument> {
+  const docs: LayerDocument[] = []
+  for (const layer of layers) {
+    docs.push({
+      id: layer.id,
+      name: layer.name,
+      visible: layer.visible,
+      opacity: layer.opacity,
+      x: layer.x,
+      y: layer.y,
+      width: layer.width,
+      height: layer.height,
+      widthUnit: layer.widthUnit ?? 'px',
+      heightUnit: layer.heightUnit ?? 'px',
+      source: await serializeSource(layer.source),
+      backgroundOpacity: layer.backgroundOpacity ?? 1,
+      backgroundSize: layer.backgroundSize ?? 'cover',
+      backgroundRepeat: layer.backgroundRepeat ?? 'no-repeat',
+      backgroundPosition: layer.backgroundPosition ?? 'center',
+      lockAspect: layer.lockAspect ?? false,
+      layout: {
+        ...layer.layout,
+        cuts: [...layer.layout.cuts],
+      },
+      mask: cloneLayerMask(layer.mask ?? DEFAULT_LAYER_MASK),
+      panes: layer.panes.map((pane) => ({
+        ...pane,
+        effect: pane.effect
+          ? { ...pane.effect, params: { ...pane.effect.params } }
+          : null,
+      })),
+      selectedPaneId: layer.selectedPaneId,
+    })
+  }
+
+  const frameDocument: FrameBackgroundDocument = {
+    source: await serializeSource(frameBackground.source),
+    opacity: frameBackground.opacity,
+    size: frameBackground.size,
+    repeat: frameBackground.repeat,
+    position: frameBackground.position,
+  }
+
+  return {
+    schemaVersion: 4,
+    type: 'LAB',
+    name,
+    canvas: { ...canvas },
+    frameBackground: frameDocument,
+    layers: docs,
+  }
+}
+
+export async function hydrateProject(doc: ProjectDocument): Promise<{
+  canvas: ProjectCanvas
+  frameBackground: FrameBackground
+  layers: LayerState[]
+}> {
   const layers: LayerState[] = []
   for (const layer of doc.layers) {
-    if (layer.layout.customMask) {
-      await ensureShapeMaskImage(layer.layout.customMask.dataUrl).catch(() => undefined)
+    const mask = layer.mask
+      ? cloneLayerMask(layer.mask)
+      : cloneLayerMask(DEFAULT_LAYER_MASK)
+    if (mask.customMask) {
+      await ensureShapeMaskImage(mask.customMask.dataUrl).catch(() => undefined)
     }
     layers.push({
       ...layer,
       widthUnit: layer.widthUnit ?? 'px',
       heightUnit: layer.heightUnit ?? 'px',
       backgroundOpacity: layer.backgroundOpacity ?? 1,
+      backgroundSize: layer.backgroundSize ?? 'cover',
+      backgroundRepeat: layer.backgroundRepeat ?? 'no-repeat',
+      backgroundPosition: layer.backgroundPosition ?? 'center',
       lockAspect: layer.lockAspect ?? false,
       layout: {
         ...layer.layout,
         cuts: [...layer.layout.cuts],
-        shapeRect: layer.layout.shapeRect ? { ...layer.layout.shapeRect } : undefined,
-        customMask: layer.layout.customMask ? { ...layer.layout.customMask } : undefined,
       },
+      mask,
       panes: layer.panes.map((pane) => ({
         ...pane,
         effect: pane.effect
@@ -149,23 +179,34 @@ export async function hydrateProject(
       source: await hydrateSource(layer.source),
     })
   }
-  return { canvas: { ...doc.canvas }, layers }
+
+  const storedFrame = doc.frameBackground
+  const frameBackground: FrameBackground = {
+    source: await hydrateSource(storedFrame?.source ?? null),
+    opacity: storedFrame?.opacity ?? DEFAULT_FRAME_BACKGROUND.opacity,
+    size: storedFrame?.size ?? DEFAULT_FRAME_BACKGROUND.size,
+    repeat: storedFrame?.repeat ?? DEFAULT_FRAME_BACKGROUND.repeat,
+    position: storedFrame?.position ?? DEFAULT_FRAME_BACKGROUND.position,
+  }
+
+  return { canvas: { ...doc.canvas }, frameBackground, layers }
 }
 
 export function cloneProjectState(
   canvas: ProjectCanvas,
+  frameBackground: FrameBackground,
   layers: LayerState[],
-): { canvas: ProjectCanvas; layers: LayerState[] } {
+): { canvas: ProjectCanvas; frameBackground: FrameBackground; layers: LayerState[] } {
   return {
     canvas: { ...canvas },
+    frameBackground: { ...frameBackground },
     layers: layers.map((layer) => ({
       ...layer,
       layout: {
         ...layer.layout,
         cuts: [...layer.layout.cuts],
-        shapeRect: layer.layout.shapeRect ? { ...layer.layout.shapeRect } : undefined,
-        customMask: layer.layout.customMask ? { ...layer.layout.customMask } : undefined,
       },
+      mask: cloneLayerMask(layer.mask ?? DEFAULT_LAYER_MASK),
       panes: layer.panes.map((pane) => ({
         ...pane,
         effect: pane.effect

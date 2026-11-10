@@ -1,19 +1,18 @@
-/** Estado global del editor: proyecto, capas, paneles y acciones. */
+﻿/** Estado global del editor: proyecto, capas, paneles y acciones. */
 import { create } from 'zustand'
 import type {
   BackgroundConfig,
   DiagonalDirection,
   EffectId,
+  FrameBackground,
   Language,
+  LayerMask,
   LayerSource,
   LayerState,
   LayoutOrientation,
   PresetId,
   ProjectCanvas,
   SelectionKind,
-  ShapeComposition,
-  ShapeKind,
-  ShapeMask,
   TerminalEffect,
 } from '@/lib/types'
 import {
@@ -28,16 +27,17 @@ import {
 } from '@/lib/ascii/presets'
 import { createId, randomSeed } from '@/lib/random'
 import { createBackgroundImage, DEFAULT_BACKGROUND } from '@/lib/background'
-import { clampCut, clampPaneCount, createShapeRect, equalCuts } from '@/lib/layout/layout'
-import { DEFAULT_SHAPE_FADE } from '@/lib/layout/shapeFade'
+import { clampCut, clampPaneCount, equalCuts } from '@/lib/layout/layout'
+import { loadShapeMaskFromFile } from '@/lib/layout/maskShape'
 import {
+  DEFAULT_FRAME_BACKGROUND,
+  DEFAULT_LAYER_MASK,
   INITIAL_CANVAS,
+  cloneLayerMask,
   createLayer,
   layerForPane,
   paneName,
-  resolveMaskPanes,
   selectedVisiblePane,
-  shapeAspectFor,
   updateLayerIn,
 } from '@/state/editor/helpers'
 
@@ -50,6 +50,7 @@ function readLanguage(): Language {
 }
 
 let backgroundRequest = 0
+let frameBackgroundRequest = 0
 
 const initialLayer = createLayer(INITIAL_CANVAS, 'Capa 1')
 
@@ -67,6 +68,7 @@ interface EditorState {
   canUndo: boolean
   canRedo: boolean
   canvas: ProjectCanvas
+  frameBackground: FrameBackground
   layers: LayerState[]
   selectedLayerId: string
   selectedPaneId: string
@@ -84,12 +86,19 @@ interface EditorState {
     projectId: string,
     name: string,
     canvas: ProjectCanvas,
+    frameBackground: FrameBackground,
     layers: LayerState[],
   ) => void
   setProjectName: (name: string) => void
   setHistoryFlags: (canUndo: boolean, canRedo: boolean) => void
   loadImage: (file: File, layerId?: string) => Promise<void>
   setBackground: (config: BackgroundConfig, layerId?: string) => Promise<void>
+  loadFrameImage: (file: File) => Promise<void>
+  setFrameBackgroundConfig: (config: BackgroundConfig) => Promise<void>
+  updateFrameBackground: (
+    patch: Partial<Pick<FrameBackground, 'opacity' | 'size' | 'repeat' | 'position'>>,
+  ) => void
+  clearFrameBackground: () => void
   setCanvasSize: (width: number, height: number) => void
   setCanvasOpacity: (opacity: number) => void
   setZoom: (zoom: number, autoFit?: boolean) => void
@@ -115,15 +124,17 @@ interface EditorState {
     >,
   ) => void
   setLayerBackgroundOpacity: (layerId: string, opacity: number) => void
+  setLayerBackgroundCss: (
+    layerId: string,
+    patch: Partial<
+      Pick<LayerState, 'backgroundSize' | 'backgroundRepeat' | 'backgroundPosition'>
+    >,
+  ) => void
   clearLayerSource: (layerId: string) => void
+  setLayerMask: (layerId: string, patch: Partial<LayerMask>) => void
+  resetLayerMask: (layerId: string) => void
+  loadLayerMask: (layerId: string, file: File) => Promise<void>
   setPaneCount: (count: number) => void
-  setShapeKind: (shape: ShapeKind) => void
-  setCustomMask: (mask: ShapeMask) => void
-  setShapeMode: (mode: ShapeComposition) => void
-  setShapeFade: (fade: number) => void
-  resetShapeFade: () => void
-  setShapeRect: (rect: { x: number; y: number; w: number; h: number }) => void
-  resetShapeRect: () => void
   setOrientation: (orientation: LayoutOrientation) => void
   setDiagonalDirection: (direction: DiagonalDirection) => void
   updateCut: (index: number, value: number) => void
@@ -154,15 +165,16 @@ function selectedLayer(state: EditorState): LayerState {
 export const useEditorStore = create<EditorState>((set, get) => ({
   language: readLanguage(),
   projectId: null,
-  projectName: 'Proyecto sin título',
+  projectName: 'Proyecto sin tÃ­tulo',
   projectType: 'LAB',
   canUndo: false,
   canRedo: false,
   canvas: INITIAL_CANVAS,
+  frameBackground: { ...DEFAULT_FRAME_BACKGROUND },
   layers: [initialLayer],
   selectedLayerId: initialLayer.id,
   selectedPaneId: initialLayer.selectedPaneId,
-  selection: 'pane',
+  selection: 'layer',
   zoom: 0.5,
   autoFit: true,
   clipboard: null,
@@ -181,13 +193,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const layer = createLayer(INITIAL_CANVAS, 'Capa 1')
     set({
       projectId: projectId ?? null,
-      projectName: 'Proyecto sin título',
+      projectName: 'Proyecto sin tÃ­tulo',
       projectType: 'LAB',
       canvas: { ...INITIAL_CANVAS },
+      frameBackground: { ...DEFAULT_FRAME_BACKGROUND },
       layers: [layer],
       selectedLayerId: layer.id,
       selectedPaneId: layer.selectedPaneId,
-      selection: 'pane',
+      selection: 'layer',
       zoom: 0.5,
       autoFit: true,
       clipboard: null,
@@ -196,17 +209,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })
   },
 
-  hydrateProject: (projectId, name, canvas, layers) => {
+  hydrateProject: (projectId, name, canvas, frameBackground, layers) => {
     const first = layers[0]
     set({
       projectId,
       projectName: name,
       projectType: 'LAB',
       canvas: { ...canvas },
+      frameBackground: { ...frameBackground },
       layers,
       selectedLayerId: first.id,
       selectedPaneId: first.selectedPaneId,
-      selection: 'pane',
+      selection: 'layer',
       zoom: 0.5,
       autoFit: true,
       clipboard: null,
@@ -298,6 +312,89 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })
   },
 
+  loadFrameImage: async (file) => {
+    const request = (frameBackgroundRequest += 1)
+    const url = URL.createObjectURL(file)
+    const image = new Image()
+    image.decoding = 'async'
+    image.src = url
+    try {
+      await image.decode()
+    } catch (error) {
+      URL.revokeObjectURL(url)
+      throw error
+    }
+    if (request !== frameBackgroundRequest) {
+      URL.revokeObjectURL(url)
+      return
+    }
+    const current = get()
+    const previousUrl = current.frameBackground.source?.url
+    if (previousUrl?.startsWith('blob:')) URL.revokeObjectURL(previousUrl)
+    const source: LayerSource = {
+      kind: 'image',
+      image,
+      url,
+      name: file.name,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      background: null,
+    }
+    set({
+      frameBackground: { ...current.frameBackground, source },
+    })
+  },
+
+  setFrameBackgroundConfig: async (config) => {
+    const request = (frameBackgroundRequest += 1)
+    let generated: { image: HTMLImageElement; url: string }
+    try {
+      generated = await createBackgroundImage(config)
+    } catch {
+      return
+    }
+    if (request !== frameBackgroundRequest) return
+    const current = get()
+    const previousUrl = current.frameBackground.source?.url
+    if (previousUrl?.startsWith('blob:')) URL.revokeObjectURL(previousUrl)
+    const source: LayerSource = {
+      kind: 'background',
+      image: generated.image,
+      url: generated.url,
+      name: null,
+      width: generated.image.naturalWidth,
+      height: generated.image.naturalHeight,
+      background: config,
+    }
+    set({
+      frameBackground: { ...current.frameBackground, source },
+    })
+  },
+
+  updateFrameBackground: (patch) => {
+    const current = get().frameBackground
+    set({
+      frameBackground: {
+        ...current,
+        ...patch,
+        opacity:
+          patch.opacity === undefined
+            ? current.opacity
+            : Math.max(0, Math.min(1, patch.opacity)),
+      },
+    })
+  },
+
+  clearFrameBackground: () => {
+    const current = get().frameBackground
+    const previousUrl = current.source?.url
+    if (previousUrl?.startsWith('blob:')) URL.revokeObjectURL(previousUrl)
+    frameBackgroundRequest += 1
+    set({
+      frameBackground: { ...current, source: null },
+    })
+  },
+
   setCanvasSize: (width, height) => {
     const nextWidth = Math.max(160, Math.round(width))
     const nextHeight = Math.max(160, Math.round(height))
@@ -378,6 +475,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         ...source.layout,
         cuts: [...source.layout.cuts],
       },
+      mask: cloneLayerMask(source.mask),
       selectedPaneId: panes[0]?.id ?? '',
     }
     set({
@@ -500,6 +598,69 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })
   },
 
+  setLayerBackgroundCss: (layerId, patch) => {
+    set({
+      layers: updateLayerIn(get().layers, layerId, (layer) => ({
+        ...layer,
+        ...patch,
+      })),
+    })
+  },
+
+  setLayerMask: (layerId, patch) => {
+    set({
+      layers: updateLayerIn(get().layers, layerId, (layer) => {
+        const mask: LayerMask = {
+          ...cloneLayerMask(layer.mask ?? DEFAULT_LAYER_MASK),
+          ...patch,
+        }
+        if (patch.rect) {
+          const width = Math.max(0.05, Math.min(1, patch.rect.w))
+          const height = Math.max(0.05, Math.min(1, patch.rect.h))
+          mask.rect = {
+            x: Math.max(0, Math.min(1 - width, patch.rect.x)),
+            y: Math.max(0, Math.min(1 - height, patch.rect.y)),
+            w: width,
+            h: height,
+          }
+        }
+        if (patch.mode === 'outside') {
+          mask.via = 1
+          if (patch.from === undefined) mask.from = 0
+          if (patch.to === undefined) mask.to = 1
+        } else if (patch.mode === 'inside') {
+          if (patch.from === undefined) mask.from = 1
+          if (patch.via === undefined) mask.via = 1
+          if (patch.to === undefined) mask.to = 0
+        }
+        mask.from = Math.max(0, Math.min(1, mask.from))
+        mask.via = mask.mode === 'outside' ? 1 : Math.max(0, Math.min(1, mask.via))
+        mask.to = Math.max(0, Math.min(1, mask.to))
+        mask.spread = Math.max(0, Math.min(1, mask.spread))
+        mask.gradientAngle = ((mask.gradientAngle % 360) + 360) % 360
+        return { ...layer, mask }
+      }),
+    })
+  },
+
+  resetLayerMask: (layerId) => {
+    set({
+      layers: updateLayerIn(get().layers, layerId, (layer) => ({
+        ...layer,
+        mask: cloneLayerMask(DEFAULT_LAYER_MASK),
+      })),
+    })
+  },
+
+  loadLayerMask: async (layerId, file) => {
+    const customMask = await loadShapeMaskFromFile(file)
+    get().setLayerMask(layerId, {
+      enabled: true,
+      kind: 'custom',
+      customMask,
+    })
+  },
+
   setPaneCount: (count) => {
     const state = get()
     const layer = selectedLayer(state)
@@ -509,222 +670,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       nextCount,
       state.selectedPaneId,
     )
-    const leavingShape = layer.layout.orientation === 'shape'
-    const orientation = leavingShape ? 'vertical' : layer.layout.orientation
     set({
       layers: updateLayerIn(state.layers, layer.id, (item) => ({
         ...item,
-        panes: leavingShape ? resolveMaskPanes(item.panes) : item.panes,
         layout: {
           ...item.layout,
-          orientation,
           count: nextCount,
           cuts: equalCuts(nextCount),
-          shapeMode: leavingShape ? 'independent' : item.layout.shapeMode,
         },
         selectedPaneId,
       })),
       selectedPaneId,
-      selection: nextCount === 0 ? 'layer' : 'pane',
-    })
-  },
-
-  setShapeKind: (shape) => {
-    const state = get()
-    const layer = selectedLayer(state)
-    if (shape === 'custom' && !layer.layout.customMask) return
-    const enteringShape = layer.layout.orientation !== 'shape'
-    const previousShape = layer.layout.shape
-    const targetAspect =
-      shape === 'custom' && layer.layout.customMask
-        ? layer.layout.customMask.width / Math.max(1, layer.layout.customMask.height)
-        : 1
-    set({
-      layers: updateLayerIn(state.layers, layer.id, (item) => {
-        const resetRect =
-          enteringShape ||
-          !item.layout.shapeRect ||
-          (shape === 'custom' && previousShape !== 'custom') ||
-          (shape !== 'custom' && previousShape === 'custom')
-        return {
-          ...item,
-          layout: {
-            ...item.layout,
-            orientation: 'shape',
-            shape,
-            shapeRect: resetRect
-              ? createShapeRect(item.width, item.height, targetAspect)
-              : item.layout.shapeRect,
-            shapeMode: enteringShape
-              ? 'independent'
-              : (item.layout.shapeMode ?? 'independent'),
-            shapeFade: item.layout.shapeFade ?? DEFAULT_SHAPE_FADE,
-            count: 2,
-            cuts: equalCuts(2),
-          },
-          selectedPaneId: item.panes[0]?.id ?? item.selectedPaneId,
-        }
-      }),
-      selectedPaneId: layer.panes[0]?.id ?? state.selectedPaneId,
-      selection: 'pane',
-    })
-  },
-
-  setCustomMask: (mask) => {
-    const state = get()
-    const layer = selectedLayer(state)
-    const aspect = mask.width / Math.max(1, mask.height)
-    set({
-      layers: updateLayerIn(state.layers, layer.id, (item) => ({
-        ...item,
-        layout: {
-          ...item.layout,
-          orientation: 'shape',
-          shape: 'custom',
-          customMask: mask,
-          shapeRect: createShapeRect(item.width, item.height, aspect),
-          shapeMode:
-            item.layout.orientation === 'shape'
-              ? (item.layout.shapeMode ?? 'independent')
-              : 'independent',
-          shapeFade: item.layout.shapeFade ?? DEFAULT_SHAPE_FADE,
-          count: 2,
-          cuts: equalCuts(2),
-        },
-        selectedPaneId: item.panes[0]?.id ?? item.selectedPaneId,
-      })),
-      selectedPaneId: layer.panes[0]?.id ?? state.selectedPaneId,
-      selection: 'pane',
-    })
-  },
-
-  setShapeRect: (rect) => {
-    const state = get()
-    const layer = selectedLayer(state)
-    const width = Math.max(0.08, Math.min(1, rect.w))
-    const height = Math.max(0.08, Math.min(1, rect.h))
-    const x = Math.max(0, Math.min(1 - width, rect.x))
-    const y = Math.max(0, Math.min(1 - height, rect.y))
-    set({
-      layers: updateLayerIn(state.layers, layer.id, (item) => ({
-        ...item,
-        layout: {
-          ...item.layout,
-          shapeRect: { x, y, w: width, h: height },
-        },
-      })),
-    })
-  },
-
-  setShapeMode: (mode) => {
-    const state = get()
-    const layer = selectedLayer(state)
-    const firstPaneId = layer.panes[0]?.id
-    set({
-      layers: updateLayerIn(state.layers, layer.id, (item) => {
-        let panes = item.panes
-        if (mode !== 'independent') {
-          const first = item.panes[0]
-          const second = item.panes[1]
-          const sourceEffect =
-            first?.effect && first.effect.filter !== 'mask'
-              ? first.effect
-              : second?.effect && second.effect.filter !== 'mask'
-                ? second.effect
-                : null
-          panes = item.panes.map((pane, index) => {
-            if (index !== 0) return pane
-            if (pane.effect && pane.effect.filter !== 'mask') return pane
-            return {
-              ...pane,
-              effect: sourceEffect
-                ? { ...sourceEffect, params: { ...sourceEffect.params } }
-                : null,
-            }
-          })
-        }
-        return {
-          ...item,
-          panes,
-          layout: {
-            ...item.layout,
-            orientation: 'shape',
-            shapeMode: mode,
-            shapeFade: item.layout.shapeFade ?? DEFAULT_SHAPE_FADE,
-            count: 2,
-            cuts: equalCuts(2),
-          },
-          selectedPaneId:
-            mode !== 'independent'
-              ? (item.panes[0]?.id ?? item.selectedPaneId)
-              : item.selectedPaneId,
-        }
-      }),
-      ...(mode !== 'independent' && firstPaneId
-        ? { selectedPaneId: firstPaneId, selection: 'pane' as const }
-        : {}),
-    })
-  },
-
-  setShapeFade: (fade) => {
-    const state = get()
-    const layer = selectedLayer(state)
-    set({
-      layers: updateLayerIn(state.layers, layer.id, (item) => ({
-        ...item,
-        layout: {
-          ...item.layout,
-          shapeFade: Math.max(0, Math.min(1, fade)),
-        },
-      })),
-    })
-  },
-
-  resetShapeFade: () => {
-    const state = get()
-    const layer = selectedLayer(state)
-    set({
-      layers: updateLayerIn(state.layers, layer.id, (item) => ({
-        ...item,
-        layout: {
-          ...item.layout,
-          shapeFade: DEFAULT_SHAPE_FADE,
-        },
-      })),
-    })
-  },
-
-  resetShapeRect: () => {
-    const state = get()
-    const layer = selectedLayer(state)
-    set({
-      layers: updateLayerIn(state.layers, layer.id, (item) => ({
-        ...item,
-        layout: {
-          ...item.layout,
-          shapeRect: createShapeRect(
-            item.width,
-            item.height,
-            shapeAspectFor(item.layout),
-          ),
-        },
-      })),
     })
   },
 
   setOrientation: (orientation) => {
     const state = get()
     const layer = selectedLayer(state)
-    const leavingShape = layer.layout.orientation === 'shape' && orientation !== 'shape'
     set({
       layers: updateLayerIn(state.layers, layer.id, (item) => ({
         ...item,
-        panes: leavingShape ? resolveMaskPanes(item.panes) : item.panes,
         layout: {
           ...item.layout,
           orientation,
           cuts: equalCuts(item.layout.count),
-          shapeMode: leavingShape ? 'independent' : item.layout.shapeMode,
         },
       })),
     })

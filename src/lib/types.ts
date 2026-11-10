@@ -157,6 +157,8 @@ export interface TerminalEffect {
 
 export type BackgroundKind = 'color' | 'gradient'
 export type GradientMode = 'linear' | 'radial'
+export type BackgroundSize = 'cover' | 'contain' | 'auto'
+export type BackgroundRepeat = 'no-repeat' | 'repeat' | 'repeat-x' | 'repeat-y'
 
 export interface GradientStop {
   color: string
@@ -173,11 +175,9 @@ export interface BackgroundConfig {
   angle: number
 }
 
-export type LayoutOrientation = 'vertical' | 'horizontal' | 'diagonal' | 'shape'
+export type LayoutOrientation = 'vertical' | 'horizontal' | 'diagonal'
 
 export type ShapeKind = 'circle' | 'star' | 'triangle' | 'heart' | 'custom'
-
-export type ShapeComposition = 'independent' | 'outside-in' | 'inside-out'
 
 /**
  * Máscara alfa para recortes personalizados. La imagen se aplica con
@@ -188,6 +188,37 @@ export interface ShapeMask {
   dataUrl: string
   width: number
   height: number
+}
+
+export type LayerMaskKind = 'shape' | 'custom' | 'gradient'
+export type LayerMaskMode = 'inside' | 'outside'
+
+/**
+ * Máscara de capa. Afecta al fondo y a todos los paneles de la capa.
+ * `from`, `via` y `to` son opacidades; `spread` mueve el punto de
+ * esparcimiento y el ancho del desvanecimiento.
+ */
+export interface LayerMask {
+  enabled: boolean
+  kind: LayerMaskKind
+  mode: LayerMaskMode
+  shape: Exclude<ShapeKind, 'custom'>
+  rect: PaneRect
+  customMask: ShapeMask | null
+  gradientMode: GradientMode
+  gradientAngle: number
+  from: number
+  via: number
+  to: number
+  spread: number
+}
+
+export interface FrameBackground {
+  source: LayerSource | null
+  opacity: number
+  size: BackgroundSize
+  repeat: BackgroundRepeat
+  position: string
 }
 
 export type DiagonalDirection = 'down' | 'up'
@@ -226,8 +257,12 @@ export interface LayerState {
   source: LayerSource | null
   /** Opacidad del relleno de color o degradado (0 - 1). */
   backgroundOpacity: number
+  backgroundSize: BackgroundSize
+  backgroundRepeat: BackgroundRepeat
+  backgroundPosition: string
   lockAspect: boolean
   layout: LayoutState
+  mask: LayerMask
   panes: PaneState[]
   selectedPaneId: string
 }
@@ -264,17 +299,30 @@ export interface LayerDocument {
   heightUnit?: LayerUnit
   source: LayerSourceDocument | null
   backgroundOpacity?: number
+  backgroundSize?: BackgroundSize
+  backgroundRepeat?: BackgroundRepeat
+  backgroundPosition?: string
   lockAspect?: boolean
   layout: LayoutState
+  mask?: LayerMask
   panes: PaneState[]
   selectedPaneId: string
 }
 
+export interface FrameBackgroundDocument {
+  source: LayerSourceDocument | null
+  opacity: number
+  size: BackgroundSize
+  repeat: BackgroundRepeat
+  position: string
+}
+
 export interface ProjectDocument {
-  schemaVersion: 1
+  schemaVersion: 4
   type: ProjectType
   name: string
   canvas: ProjectCanvas
+  frameBackground: FrameBackgroundDocument
   layers: LayerDocument[]
 }
 
@@ -303,19 +351,12 @@ export interface AppConfig {
 }
 
 export interface LayoutState {
-  /** Número de paneles visibles (0 - 4). */
+  /** Número de paneles visibles (1 - 4). */
   count: number
   orientation: LayoutOrientation
   /** Cortes normalizados para layouts vertical, horizontal y diagonal (count - 1). */
   cuts: number[]
   diagonalDirection: DiagonalDirection
-  shape?: ShapeKind
-  shapeRect?: PaneRect
-  customMask?: ShapeMask
-  /** Cómo comparten efectos la forma y el área restante. */
-  shapeMode?: ShapeComposition
-  /** Ancho de la transición suave en los modos de origen (0 - 1). */
-  shapeFade?: number
 }
 
 /** Rectángulo normalizado dentro del lienzo (0 - 1). */

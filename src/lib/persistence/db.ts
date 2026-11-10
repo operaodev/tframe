@@ -19,8 +19,17 @@ interface TFrameDB extends DBSchema {
   }
 }
 
-export const dbPromise = openDB<TFrameDB>('tframe', 1, {
-  upgrade(db) {
+/**
+ * La versión 2 corta con el modelo anterior: los proyectos viejos usan otra
+ * estructura y se descartan en lugar de migrarse.
+ */
+export const dbPromise = openDB<TFrameDB>('tframe', 2, {
+  upgrade(db, oldVersion) {
+    if (oldVersion < 2) {
+      if (db.objectStoreNames.contains('projects')) db.deleteObjectStore('projects')
+      if (db.objectStoreNames.contains('versions')) db.deleteObjectStore('versions')
+      if (db.objectStoreNames.contains('config')) db.deleteObjectStore('config')
+    }
     if (!db.objectStoreNames.contains('projects')) {
       db.createObjectStore('projects', { keyPath: 'id' })
     }

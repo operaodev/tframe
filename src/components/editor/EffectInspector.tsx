@@ -1,6 +1,6 @@
-/** Inspector derecho del panel activo y sus efectos. */
+/** Inspector del panel activo y sus efectos. */
 import { useState } from 'react'
-import { Dices, Eraser, Power, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Dices, Eraser, Power, RotateCcw } from 'lucide-react'
 import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
 import type { MessageKey } from '@/i18n/strings'
@@ -47,6 +47,7 @@ export function EffectInspector() {
     state.layers.find((item) => item.id === state.selectedLayerId),
   )
   const selectedPaneId = useEditorStore((state) => state.selectedPaneId)
+  const selectLayer = useEditorStore((state) => state.selectLayer)
   const updateEffect = useEditorStore((state) => state.updateEffect)
   const setPaneFilter = useEditorStore((state) => state.setPaneFilter)
   const setEffectSeed = useEditorStore((state) => state.setEffectSeed)
@@ -58,11 +59,7 @@ export function EffectInspector() {
   const [seedFocused, setSeedFocused] = useState(false)
 
   const visiblePanes = layer ? layer.panes.slice(0, layer.layout.count) : []
-  const shapeMode = layer?.layout.shapeMode ?? 'independent'
-  const sharedShapeEffect =
-    layer?.layout.orientation === 'shape' && shapeMode !== 'independent'
-  const selectedPaneIndex = visiblePanes.findIndex((item) => item.id === selectedPaneId)
-  const paneIndex = sharedShapeEffect ? 0 : selectedPaneIndex
+  const paneIndex = visiblePanes.findIndex((item) => item.id === selectedPaneId)
   const pane = paneIndex >= 0 ? visiblePanes[paneIndex] : null
 
   if (!pane) {
@@ -77,20 +74,10 @@ export function EffectInspector() {
   }
 
   const effect = pane.effect
-  const panelLabel = sharedShapeEffect
-    ? t('singleEffect')
-    : `${t('panel')} ${paneIndex + 1}`
+  const panelLabel = `${t('panel')} ${paneIndex + 1}`
   const filterName = effect
     ? t(EFFECT_DEFINITIONS[effect.filter].labelKey as MessageKey)
     : t('emptyPanel')
-  const sharedHint = sharedShapeEffect ? (
-    <div
-      data-testid="shape-shared-hint"
-      className="rounded border border-[#c8ff4d]/25 bg-[#c8ff4d]/5 p-2 text-[10px] leading-relaxed text-[#b7c0b7]"
-    >
-      {t('shapeSharedEffectHint')}
-    </div>
-  ) : null
   const filterSelect = (
     <label className="block">
       <span className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#7f8a81]">
@@ -114,9 +101,6 @@ export function EffectInspector() {
         <option value="glass">{t('effectGlass')}</option>
         <option value="thermal">{t('effectThermal')}</option>
         <option value="crt">{t('effectCrt')}</option>
-        {layer?.layout.orientation === 'shape' && !sharedShapeEffect && (
-          <option value="mask">{t('filterMask')}</option>
-        )}
       </select>
     </label>
   )
@@ -126,16 +110,30 @@ export function EffectInspector() {
       data-testid="inspector-panel-header"
       className="flex items-center justify-between gap-2"
     >
-      <div>
-        <h2 className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#8d978f]">
-          {t('inspector')}
-        </h2>
-        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#d7ddd5]">
-          <span
-            className="h-1.5 w-1.5 rounded-full"
-            style={{ background: effect?.fg ?? '#41604f' }}
-          />
-          {panelLabel}
+      <div className="flex items-center gap-2">
+        {layer && (
+          <button
+            type="button"
+            data-testid="effect-back-to-layer"
+            onClick={() => selectLayer(layer.id)}
+            title={t('backToLayer')}
+            aria-label={t('backToLayer')}
+            className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#2b322d] bg-[#151917] text-[#9aa59c] transition hover:border-[#c8ff4d]/50 hover:text-[#eef7db]"
+          >
+            <ArrowLeft size={12} />
+          </button>
+        )}
+        <div>
+          <h2 className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#8d978f]">
+            {t('inspector')}
+          </h2>
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#d7ddd5]">
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ background: effect?.fg ?? '#41604f' }}
+            />
+            {panelLabel}
+          </div>
         </div>
       </div>
       <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#69736b]">
@@ -170,7 +168,6 @@ export function EffectInspector() {
       >
         {header}
         {filterSelect}
-        {sharedHint}
         <div
           data-testid="inspector-empty"
           className="rounded border border-dashed border-[#353d37] bg-[#0c100e] p-4 text-center"
@@ -183,38 +180,6 @@ export function EffectInspector() {
             {t('selectFilterHint')}
           </p>
         </div>
-      </div>
-    )
-  }
-
-  if (effect.filter === 'mask') {
-    return (
-      <div
-        data-testid="effect-inspector"
-        data-state="mask"
-        className="flex flex-col gap-5"
-      >
-        {header}
-        {filterSelect}
-        {opacityControl}
-        {sharedHint}
-        <div
-          data-testid="mask-hint"
-          className="rounded border border-[#c8ff4d]/25 bg-[#c8ff4d]/5 p-3 text-[11px] leading-relaxed text-[#b7c0b7]"
-        >
-          {t('maskHint')}
-        </div>
-        <Section title={t('panel')}>
-          <button
-            type="button"
-            data-testid="clear-panel"
-            onClick={() => clearPane(pane.id)}
-            className="term-secondary-button text-[#e18b8b] hover:border-[#e18b8b]/50 hover:text-[#ffc0c0]"
-          >
-            <Eraser size={13} />
-            {t('clearPanel')}
-          </button>
-        </Section>
       </div>
     )
   }
@@ -297,7 +262,6 @@ export function EffectInspector() {
       {header}
       {filterSelect}
       {opacityControl}
-      {sharedHint}
 
       {hasPalettes && (
         <Section

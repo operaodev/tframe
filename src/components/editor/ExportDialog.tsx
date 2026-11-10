@@ -43,10 +43,15 @@ export function ExportDialog() {
   const { t } = useI18n()
   const layers = useEditorStore((state) => state.layers)
   const canvas = useEditorStore((state) => state.canvas)
+  const frameBackground = useEditorStore((state) => state.frameBackground)
   const setExportOpen = useEditorStore((state) => state.setExportOpen)
   const imageAspect = canvas.width / Math.max(1, canvas.height)
-  const hasSource = layers.some((layer) => layer.source)
-  const imageName = layers.find((layer) => layer.source?.name)?.source?.name ?? 'tframe'
+  const hasSource =
+    frameBackground.source !== null || layers.some((layer) => layer.source)
+  const imageName =
+    frameBackground.source?.name ??
+    layers.find((layer) => layer.source?.name)?.source?.name ??
+    'tframe'
 
   const [tab, setTab] = useState<Tab>('gif')
   const [status, setStatus] = useState<Status>('idle')
@@ -134,6 +139,7 @@ export function ExportDialog() {
     setWorking(t('encoding'))
     const task = exportGif({
       layers,
+      frameBackground,
       projectWidth: canvas.width,
       projectHeight: canvas.height,
       opacity: canvas.opacity,
@@ -174,6 +180,7 @@ export function ExportDialog() {
     try {
       task = exportVideo({
         layers,
+        frameBackground,
         projectWidth: canvas.width,
         projectHeight: canvas.height,
         opacity: canvas.opacity,
@@ -215,6 +222,7 @@ export function ExportDialog() {
     setWorking(t('processing'))
     const task = exportStill({
       layers,
+      frameBackground,
       projectWidth: canvas.width,
       projectHeight: canvas.height,
       opacity: canvas.opacity,
@@ -244,6 +252,7 @@ export function ExportDialog() {
       try {
         const result = generateCode({
           layers,
+          frameBackground,
           projectWidth: canvas.width,
           projectHeight: canvas.height,
           opacity: canvas.opacity,

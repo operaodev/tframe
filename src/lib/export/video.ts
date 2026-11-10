@@ -1,9 +1,10 @@
 /** Exportación WebM con MediaRecorder. */
 import { SceneRenderer } from '@/lib/effects/SceneRenderer'
-import type { LayerState } from '@/lib/types'
+import type { FrameBackground, LayerState } from '@/lib/types'
 
 export interface VideoExportOptions {
   layers: LayerState[]
+  frameBackground?: FrameBackground
   projectWidth: number
   projectHeight: number
   opacity: number
@@ -34,6 +35,7 @@ export function exportVideo(options: VideoExportOptions): VideoTask {
 
   const scene = new SceneRenderer({
     layers: options.layers,
+    frameBackground: options.frameBackground,
     projectWidth: options.projectWidth,
     projectHeight: options.projectHeight,
     opacity: options.opacity,

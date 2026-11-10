@@ -8,4 +8,4 @@ Exportación del proyecto.
 - `codegen.ts`: HTML/CSS o React.
 - `download.ts`: descarga y nombres seguros.
 
-Todas las exportaciones reutilizan `SceneRenderer` para mantener la misma composición.
+Todas las exportaciones reutilizan `SceneRenderer` para mantener la misma composición, incluido el fondo del frame, las opciones CSS de fondo y las máscaras de capa.
