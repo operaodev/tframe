@@ -2,7 +2,7 @@
 
 Interfaz del editor.
 
-- `Editor.tsx`: shell con barra superior, inspector de frame a la izquierda, inspector de capa/efecto a la derecha y lienzo.
+- `Editor.tsx`: shell del editor con `Layout` de Astryx: barra superior, panel de proyecto/frame/capas, lienzo y panel de inspector.
 - `Topbar.tsx`: historial, proyecto, idioma y exportación.
 - `Artboard.tsx`: lienzo interactivo (fondo del frame, capas, handles, DnD, menú contextual).
 - `DiagramPane.tsx`: panel individual del lienzo.
@@ -17,6 +17,6 @@ Interfaz del editor.
 - `ExportDialog.tsx`: exportación a GIF, WebM, imagen y código.
 - `CanvasToolbar.tsx`: zoom.
 - `PlaybackPanel.tsx`: reproducción y FPS.
-- `BackgroundEditor.tsx`: color/degradado inline para frame o capa.
+- `BackgroundEditor.tsx`: selector de tipo (ninguno, imagen, color o degradado) y opciones del fondo para frame o capa.
 - `inspector/`: subcomponentes del inspector.
 - `hooks/`: hooks de lógica de los componentes del editor.

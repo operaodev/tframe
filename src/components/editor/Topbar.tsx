@@ -41,7 +41,7 @@ export function Topbar() {
       <Link
         to="/"
         className="flex min-w-0 items-center gap-3 rounded-lg outline-offset-4"
-        aria-label="Inicio de TFrame"
+        aria-label="Inicio de TFRAMES"
       >
         <div className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#c8ff4d]/45 bg-[#c8ff4d]/10 text-[#c8ff4d]">
           <Frame size={18} strokeWidth={1.8} />

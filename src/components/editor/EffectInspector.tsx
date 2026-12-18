@@ -7,6 +7,8 @@ import {
   ResetButton,
   Section,
   SelectField,
+  TextAreaField,
+  TextField,
   Toggle,
 } from '@/components/ui/inspector-fields'
 import { PresetGrid } from './inspector/PresetGrid'
@@ -72,30 +74,24 @@ export function EffectInspector() {
   }
 
   const filterSelect = (
-    <label className="block">
-      <span className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#7f8a81]">
-        {t('filter')}
-      </span>
-      <select
-        data-testid="filter-type-select"
-        value={effect?.filter ?? 'none'}
-        onChange={(event) =>
-          setPaneFilter(pane.id, event.target.value as EffectId | 'none')
-        }
-        className="term-input w-full"
-      >
-        <option value="none">{t('noFilter')}</option>
-        <option value="pixelart">{t('filterPixelart')}</option>
-        <option value="matrix">{t('filterMatrix')}</option>
-        <option value="ascii">{t('filterAscii')}</option>
-        <option value="pixelsort">{t('effectPixelsort')}</option>
-        <option value="bricks">{t('effectBricks')}</option>
-        <option value="led">{t('effectLed')}</option>
-        <option value="glass">{t('effectGlass')}</option>
-        <option value="thermal">{t('effectThermal')}</option>
-        <option value="crt">{t('effectCrt')}</option>
-      </select>
-    </label>
+    <SelectField
+      label={t('filter')}
+      testId="filter-type-select"
+      value={effect?.filter ?? 'none'}
+      options={[
+        { value: 'none', label: t('noFilter') },
+        { value: 'pixelart', label: t('filterPixelart') },
+        { value: 'matrix', label: t('filterMatrix') },
+        { value: 'ascii', label: t('filterAscii') },
+        { value: 'pixelsort', label: t('effectPixelsort') },
+        { value: 'bricks', label: t('effectBricks') },
+        { value: 'led', label: t('effectLed') },
+        { value: 'glass', label: t('effectGlass') },
+        { value: 'thermal', label: t('effectThermal') },
+        { value: 'crt', label: t('effectCrt') },
+      ]}
+      onChange={(value) => setPaneFilter(pane.id, value as EffectId | 'none')}
+    />
   )
 
   const header = (
@@ -628,24 +624,18 @@ export function EffectInspector() {
             />
           }
         >
-          <label className="block">
-            <span className="mb-1 block text-[10px] text-[#7f8a81]">
-              {t('customCharset')}
-            </span>
-            <textarea
-              data-testid="custom-charset"
-              value={effect.customCharset}
-              onChange={(event) =>
-                patch({ customCharset: event.target.value.slice(0, 120) })
-              }
-              placeholder={t('customCharsetPlaceholder')}
-              rows={2}
-              className="term-input w-full resize-none font-mono"
-            />
-            <span className="mt-1 block text-[10px] leading-relaxed text-[#7f8a81]">
-              {t('customCharsetHint')}
-            </span>
-          </label>
+          <TextAreaField
+            label={t('customCharset')}
+            testId="custom-charset"
+            value={effect.customCharset}
+            onChange={(value) => patch({ customCharset: value.slice(0, 120) })}
+            placeholder={t('customCharsetPlaceholder')}
+            rows={2}
+            mono
+          />
+          <span className="mt-1 block text-[10px] leading-relaxed text-[#7f8a81]">
+            {t('customCharsetHint')}
+          </span>
         </Section>
       )}
 
@@ -825,16 +815,17 @@ export function EffectInspector() {
 
       <Section title={t('seed')}>
         <div className="flex items-center gap-2">
-          <input
-            data-testid="seed-input"
-            type="text"
+          <TextField
+            testId="seed-input"
+            ariaLabel={t('seed')}
             inputMode="numeric"
+            mono
             value={seedText}
             onChange={onSeedChange}
             onFocus={onSeedFocus}
             onBlur={commitSeed}
             onKeyDown={onSeedKeyDown}
-            className="term-input min-w-0 flex-1 font-mono text-[11px]"
+            wrapperClassName="min-w-0 flex-1"
           />
           <button
             type="button"

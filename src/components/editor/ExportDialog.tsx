@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import type { StillFormat } from '@/lib/export/still'
 import type { CodeFormat } from '@/lib/export/codegen'
+import { RangeField, SelectField } from '@/components/ui/inspector-fields'
 import { useExportDialog } from '@/components/editor/hooks/useExportDialog'
 
 export function ExportDialog() {
@@ -132,51 +133,35 @@ export function ExportDialog() {
               {tab === 'gif' && (
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <label className="term-field">
-                      <span>{t('width')}</span>
-                      <select
-                        value={gifWidth}
-                        onChange={(event) => setGifWidth(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {widthOptions
-                          .filter((width) => width <= 1280)
-                          .map((width) => (
-                            <option key={width} value={width}>
-                              {width}px
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <label className="term-field">
-                      <span>{t('fps')}</span>
-                      <select
-                        value={gifFps}
-                        onChange={(event) => setGifFps(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {[10, 12, 15, 20, 24].map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="term-field">
-                      <span>{t('duration')}</span>
-                      <select
-                        value={gifDuration}
-                        onChange={(event) => setGifDuration(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {[1, 2, 3, 4, 5, 6].map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                            {t('seconds')}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <SelectField
+                      label={t('width')}
+                      value={String(gifWidth)}
+                      options={widthOptions
+                        .filter((width) => width <= 1280)
+                        .map((width) => ({
+                          value: String(width),
+                          label: `${width}px`,
+                        }))}
+                      onChange={(value) => setGifWidth(Number(value))}
+                    />
+                    <SelectField
+                      label={t('fps')}
+                      value={String(gifFps)}
+                      options={[10, 12, 15, 20, 24].map((value) => ({
+                        value: String(value),
+                        label: String(value),
+                      }))}
+                      onChange={(value) => setGifFps(Number(value))}
+                    />
+                    <SelectField
+                      label={t('duration')}
+                      value={String(gifDuration)}
+                      options={[1, 2, 3, 4, 5, 6].map((value) => ({
+                        value: String(value),
+                        label: `${value}${t('seconds')}`,
+                      }))}
+                      onChange={(value) => setGifDuration(Number(value))}
+                    />
                     <label className="term-field">
                       <span>{t('loopForever')}</span>
                       <span className="flex h-[34px] items-center">
@@ -220,49 +205,33 @@ export function ExportDialog() {
               {tab === 'video' && (
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-3 gap-3">
-                    <label className="term-field">
-                      <span>{t('width')}</span>
-                      <select
-                        value={videoWidth}
-                        onChange={(event) => setVideoWidth(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {[640, 800, 960, 1280, 1920].map((width) => (
-                          <option key={width} value={width}>
-                            {width}px
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="term-field">
-                      <span>{t('fps')}</span>
-                      <select
-                        value={videoFps}
-                        onChange={(event) => setVideoFps(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {[12, 15, 24, 30].map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="term-field">
-                      <span>{t('duration')}</span>
-                      <select
-                        value={videoDuration}
-                        onChange={(event) => setVideoDuration(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {[2, 3, 4, 5, 6, 8, 10].map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                            {t('seconds')}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <SelectField
+                      label={t('width')}
+                      value={String(videoWidth)}
+                      options={[640, 800, 960, 1280, 1920].map((width) => ({
+                        value: String(width),
+                        label: `${width}px`,
+                      }))}
+                      onChange={(value) => setVideoWidth(Number(value))}
+                    />
+                    <SelectField
+                      label={t('fps')}
+                      value={String(videoFps)}
+                      options={[12, 15, 24, 30].map((value) => ({
+                        value: String(value),
+                        label: String(value),
+                      }))}
+                      onChange={(value) => setVideoFps(Number(value))}
+                    />
+                    <SelectField
+                      label={t('duration')}
+                      value={String(videoDuration)}
+                      options={[2, 3, 4, 5, 6, 8, 10].map((value) => ({
+                        value: String(value),
+                        label: `${value}${t('seconds')}`,
+                      }))}
+                      onChange={(value) => setVideoDuration(Number(value))}
+                    />
                   </div>
                   <p className="text-[11px] leading-relaxed text-[#8d978f]">
                     {t('webmNote')}
@@ -293,46 +262,34 @@ export function ExportDialog() {
               {tab === 'image' && (
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-3 gap-3">
-                    <label className="term-field">
-                      <span>{t('format')}</span>
-                      <select
-                        value={stillFormat}
-                        onChange={(event) =>
-                          setStillFormat(event.target.value as StillFormat)
-                        }
-                        className="term-input"
-                      >
-                        <option value="png">PNG</option>
-                        <option value="webp">WebP</option>
-                      </select>
-                    </label>
-                    <label className="term-field">
-                      <span>{t('width')}</span>
-                      <select
-                        value={stillWidth}
-                        onChange={(event) => setStillWidth(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {[640, 800, 960, 1280, 1920].map((width) => (
-                          <option key={width} value={width}>
-                            {width}px
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="term-field">
-                      <span>{t('quality')}</span>
-                      <input
-                        type="range"
-                        min={0.4}
-                        max={1}
-                        step={0.01}
-                        value={stillQuality}
-                        disabled={stillFormat !== 'webp'}
-                        onChange={(event) => setStillQuality(Number(event.target.value))}
-                        className="term-range mt-2 w-full disabled:opacity-30"
-                      />
-                    </label>
+                    <SelectField
+                      label={t('format')}
+                      value={stillFormat}
+                      options={[
+                        { value: 'png', label: 'PNG' },
+                        { value: 'webp', label: 'WebP' },
+                      ]}
+                      onChange={(value) => setStillFormat(value as StillFormat)}
+                    />
+                    <SelectField
+                      label={t('width')}
+                      value={String(stillWidth)}
+                      options={[640, 800, 960, 1280, 1920].map((width) => ({
+                        value: String(width),
+                        label: `${width}px`,
+                      }))}
+                      onChange={(value) => setStillWidth(Number(value))}
+                    />
+                    <RangeField
+                      label={t('quality')}
+                      value={stillQuality}
+                      min={0.4}
+                      max={1}
+                      step={0.01}
+                      disabled={stillFormat !== 'webp'}
+                      onChange={setStillQuality}
+                      className="term-range mt-2 w-full disabled:opacity-30"
+                    />
                   </div>
                   <p className="text-[11px] leading-relaxed text-[#8d978f]">
                     {t('imageNote')}
@@ -363,33 +320,24 @@ export function ExportDialog() {
               {tab === 'code' && (
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-3 gap-3">
-                    <label className="term-field">
-                      <span>{t('codeFormat')}</span>
-                      <select
-                        value={codeFormat}
-                        onChange={(event) =>
-                          setCodeFormat(event.target.value as CodeFormat)
-                        }
-                        className="term-input"
-                      >
-                        <option value="html">{t('html')}</option>
-                        <option value="react">{t('react')}</option>
-                      </select>
-                    </label>
-                    <label className="term-field">
-                      <span>{t('width')}</span>
-                      <select
-                        value={codeWidth}
-                        onChange={(event) => setCodeWidth(Number(event.target.value))}
-                        className="term-input"
-                      >
-                        {[640, 800, 960, 1280].map((width) => (
-                          <option key={width} value={width}>
-                            {width}px
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <SelectField
+                      label={t('codeFormat')}
+                      value={codeFormat}
+                      options={[
+                        { value: 'html', label: t('html') },
+                        { value: 'react', label: t('react') },
+                      ]}
+                      onChange={(value) => setCodeFormat(value as CodeFormat)}
+                    />
+                    <SelectField
+                      label={t('width')}
+                      value={String(codeWidth)}
+                      options={[640, 800, 960, 1280].map((width) => ({
+                        value: String(width),
+                        label: `${width}px`,
+                      }))}
+                      onChange={(value) => setCodeWidth(Number(value))}
+                    />
                     <label className="term-field">
                       <span>{t('animateSparkles')}</span>
                       <span className="flex h-[34px] items-center">

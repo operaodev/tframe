@@ -8,6 +8,7 @@ import {
   Slash,
 } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
+import { RangeField } from '@/components/ui/inspector-fields'
 import { MIN_FRACTION } from '@/lib/layout/layout'
 import { useLayoutPanel } from '@/components/editor/hooks/useLayoutPanel'
 
@@ -164,44 +165,20 @@ export function LayoutPanel() {
             {layout.cuts.map((cut, index) => {
               const defaultCut = defaultCutFor(index)
               return (
-                <div key={index} className="block">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label
-                      htmlFor={`layout-cut-input-${index}`}
-                      className="text-[11px] text-[#b7c0b7]"
-                    >
-                      {t('cut')} {index + 1}
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] text-[#8d978f]">
-                        {Math.round(cut * 100)}%
-                      </span>
-                      <button
-                        type="button"
-                        data-testid={`layout-reset-cut-${index + 1}`}
-                        onClick={() => updateCut(index, defaultCut)}
-                        className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#2b322d] bg-[#151917] text-[#9aa59c] transition hover:border-[#c8ff4d]/50 hover:text-[#eef7db]"
-                        title={t('resetCut')}
-                        aria-label={t('resetCut')}
-                      >
-                        <RotateCcw size={11} />
-                      </button>
-                    </div>
-                  </div>
-                  <input
-                    id={`layout-cut-input-${index}`}
-                    type="range"
-                    data-testid={`layout-cut-${index + 1}`}
-                    min={MIN_FRACTION * 100}
-                    max={(1 - MIN_FRACTION) * 100}
-                    step={1}
-                    value={cut * 100}
-                    onChange={(event) =>
-                      updateCut(index, Number(event.target.value) / 100)
-                    }
-                    className="term-range w-full"
-                  />
-                </div>
+                <RangeField
+                  key={index}
+                  label={`${t('cut')} ${index + 1}`}
+                  testId={`layout-cut-${index + 1}`}
+                  min={MIN_FRACTION * 100}
+                  max={(1 - MIN_FRACTION) * 100}
+                  step={1}
+                  value={cut * 100}
+                  defaultValue={defaultCut * 100}
+                  formatValue={(value) => `${Math.round(value)}%`}
+                  onReset={() => updateCut(index, defaultCut)}
+                  resetTestId={`layout-reset-cut-${index + 1}`}
+                  onChange={(value) => updateCut(index, value / 100)}
+                />
               )
             })}
           </div>

@@ -1,6 +1,6 @@
 /** Estado, parámetros y acciones del inspector de efecto. */
 import { useState } from 'react'
-import type { ChangeEvent, FocusEvent, KeyboardEvent } from 'react'
+import type { FocusEvent, KeyboardEvent } from 'react'
 import { useEditorStore } from '@/state/editorStore'
 import { useI18n } from '@/i18n/useI18n'
 import type { MessageKey } from '@/i18n/strings'
@@ -164,8 +164,7 @@ export function useEffectInspector() {
     seedText,
     commitSeed,
     onSeedFocus,
-    onSeedChange: (event: ChangeEvent<HTMLInputElement>) =>
-      setSeedValue(event.target.value),
+    onSeedChange: (value: string) => setSeedValue(value),
     onSeedKeyDown,
     patch,
     patchParams,

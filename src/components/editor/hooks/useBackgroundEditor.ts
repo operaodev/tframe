@@ -1,6 +1,6 @@
 /** Borrador y acciones del editor de fondos de frame o capa. */
 import { useEffect, useRef, useState } from 'react'
-import type { BackgroundConfig } from '@/lib/types'
+import type { BackgroundConfig, BackgroundRepeat, BackgroundSize } from '@/lib/types'
 import { useEditorStore } from '@/state/editorStore'
 import { DEFAULT_BACKGROUND } from '@/lib/background'
 
@@ -12,9 +12,45 @@ export function useBackgroundEditor(target: 'layer' | 'frame', layerId?: string)
       : (state.layers.find((layer) => layer.id === layerId)?.source?.background ??
         DEFAULT_BACKGROUND),
   )
+  const imageSize = useEditorStore((state) =>
+    isFrame
+      ? state.frameBackground.size
+      : (state.layers.find((layer) => layer.id === layerId)?.backgroundSize ?? 'cover'),
+  )
+  const imageRepeat = useEditorStore((state) =>
+    isFrame
+      ? state.frameBackground.repeat
+      : (state.layers.find((layer) => layer.id === layerId)?.backgroundRepeat ??
+        'no-repeat'),
+  )
+  const imagePosition = useEditorStore((state) =>
+    isFrame
+      ? state.frameBackground.position
+      : (state.layers.find((layer) => layer.id === layerId)?.backgroundPosition ??
+        'center'),
+  )
+  const opacity = useEditorStore((state) =>
+    isFrame
+      ? state.frameBackground.opacity
+      : (state.layers.find((layer) => layer.id === layerId)?.backgroundOpacity ?? 1),
+  )
+  const updateFrameBackground = useEditorStore((state) => state.updateFrameBackground)
+  const setLayerBackgroundCss = useEditorStore((state) => state.setLayerBackgroundCss)
+  const setLayerBackgroundOpacity = useEditorStore(
+    (state) => state.setLayerBackgroundOpacity,
+  )
   const setBackground = useEditorStore((state) => state.setBackground)
   const setFrameBackgroundConfig = useEditorStore(
     (state) => state.setFrameBackgroundConfig,
+  )
+  const loadImage = useEditorStore((state) => state.loadImage)
+  const loadFrameImage = useEditorStore((state) => state.loadFrameImage)
+  const clearLayerSource = useEditorStore((state) => state.clearLayerSource)
+  const clearFrameBackground = useEditorStore((state) => state.clearFrameBackground)
+  const sourceKind = useEditorStore((state) =>
+    isFrame
+      ? (state.frameBackground.source?.kind ?? null)
+      : (state.layers.find((layer) => layer.id === layerId)?.source?.kind ?? null),
   )
   const [draft, setDraft] = useState<BackgroundConfig>(background)
   const draftRef = useRef(draft)
@@ -23,6 +59,11 @@ export function useBackgroundEditor(target: 'layer' | 'frame', layerId?: string)
   useEffect(() => {
     draftRef.current = draft
   }, [draft])
+
+  // Mantiene el borrador alineado cuando el fondo cambia fuera del editor.
+  useEffect(() => {
+    setDraft(background)
+  }, [background])
 
   useEffect(() => {
     return () => {
@@ -44,6 +85,53 @@ export function useBackgroundEditor(target: 'layer' | 'frame', layerId?: string)
       }
     }
   }, [layerId, isFrame, setBackground, setFrameBackgroundConfig])
+
+  /** Cancela el guardado pendiente antes de cambiar de tipo de fondo. */
+  const cancelPending = () => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = 0
+    }
+  }
+
+  const applyImage = (file: File) => {
+    if (!file.type.startsWith('image/')) return
+    cancelPending()
+    const task = isFrame ? loadFrameImage(file) : loadImage(file, layerId)
+    void task.catch(() => undefined)
+  }
+
+  const clear = () => {
+    cancelPending()
+    if (isFrame) clearFrameBackground()
+    else if (layerId) clearLayerSource(layerId)
+  }
+
+  /** Ajustes CSS del fondo de imagen (tamaño, repetición y posición). */
+  const setImageCss = (patch: {
+    size?: BackgroundSize
+    repeat?: BackgroundRepeat
+    position?: string
+  }) => {
+    if (isFrame) {
+      updateFrameBackground({
+        ...(patch.size ? { size: patch.size } : {}),
+        ...(patch.repeat ? { repeat: patch.repeat } : {}),
+        ...(patch.position ? { position: patch.position } : {}),
+      })
+    } else if (layerId) {
+      setLayerBackgroundCss(layerId, {
+        ...(patch.size ? { backgroundSize: patch.size } : {}),
+        ...(patch.repeat ? { backgroundRepeat: patch.repeat } : {}),
+        ...(patch.position ? { backgroundPosition: patch.position } : {}),
+      })
+    }
+  }
+
+  const setOpacity = (value: number) => {
+    if (isFrame) updateFrameBackground({ opacity: value })
+    else if (layerId) setLayerBackgroundOpacity(layerId, value)
+  }
 
   const apply = (patch: Partial<BackgroundConfig>) => {
     const next = { ...draft, ...patch }
@@ -107,5 +195,21 @@ export function useBackgroundEditor(target: 'layer' | 'frame', layerId?: string)
     apply({ stops: draft.stops.filter((_, stopIndex) => stopIndex !== index) })
   }
 
-  return { draft, preview, apply, addStop, updateStop, removeStop }
+  return {
+    draft,
+    preview,
+    sourceKind,
+    imageSize,
+    imageRepeat,
+    imagePosition,
+    opacity,
+    apply,
+    applyImage,
+    clear,
+    setImageCss,
+    setOpacity,
+    addStop,
+    updateStop,
+    removeStop,
+  }
 }

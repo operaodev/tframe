@@ -1,6 +1,6 @@
 /** Estado y acciones de la barra de zoom. */
 import { useState } from 'react'
-import type { ChangeEvent, FocusEvent, KeyboardEvent } from 'react'
+import type { FocusEvent, KeyboardEvent } from 'react'
 import { useEditorStore } from '@/state/editorStore'
 
 export function useCanvasToolbar() {
@@ -29,7 +29,7 @@ export function useCanvasToolbar() {
       setZoomDraft(`${Math.round(zoom * 100)}`)
       event.currentTarget.select()
     },
-    onChange: (event: ChangeEvent<HTMLInputElement>) => setZoomDraft(event.target.value),
+    onChange: (value: string) => setZoomDraft(value),
     onBlur: commitZoom,
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'Enter') event.currentTarget.blur()

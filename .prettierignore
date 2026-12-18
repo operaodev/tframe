@@ -6,3 +6,7 @@ test-results
 playwright-report
 public
 src/test/fixtures
+src/astryx-themes.ts
+src/themes/**/*.css
+src/themes/**/*.js
+src/themes/**/*.d.ts

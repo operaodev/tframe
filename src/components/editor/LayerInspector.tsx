@@ -1,46 +1,15 @@
 /** Inspector de la capa seleccionada: fuente, fondo CSS, división y máscara. */
 import { ImagePlus, Palette, Opacity, RotateCcw } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
+import { CheckboxField, RangeField, TextField } from '@/components/ui/inspector-fields'
 import { BackgroundEditor } from '@/components/editor/BackgroundEditor'
 import { LayerMaskPanel } from '@/components/editor/LayerMaskPanel'
-import type { BackgroundRepeat, BackgroundSize, LayerState } from '@/lib/types'
+import type { LayerState } from '@/lib/types'
 import { useLayerInspector } from '@/components/editor/hooks/useLayerInspector'
 import {
   useDimensionDraft,
   useNumericDraft,
 } from '@/components/editor/hooks/useDraftInput'
-
-function SelectInput({
-  label,
-  value,
-  options,
-  onChange,
-  testId,
-}: {
-  label: string
-  value: string
-  options: Array<{ value: string; label: string }>
-  onChange: (value: string) => void
-  testId?: string
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-[10px] text-[#7f8a81]">{label}</span>
-      <select
-        data-testid={testId}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="term-input w-full"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
 
 function NumberInput({
   label,
@@ -57,8 +26,8 @@ function NumberInput({
 }) {
   const draft = useNumericDraft(value, onChange)
   return (
-    <label className="block">
-      <span className="mb-1 block text-[10px] text-[#7f8a81]">{label}</span>
+    <label className="flex flex-col gap-1">
+      <span className="block text-[10px] text-[#7f8a81]">{label}</span>
       <div className="flex items-center gap-1">
         <input
           data-testid={testId}
@@ -108,8 +77,8 @@ function DimensionInput({
 }) {
   const draft = useDimensionDraft(value, total, unit, onChange)
   return (
-    <label className="block">
-      <span className="mb-1 block text-[10px] text-[#7f8a81]">{label}</span>
+    <label className="flex flex-col gap-1">
+      <span className="block text-[10px] text-[#7f8a81]">{label}</span>
       <div className="flex items-center gap-1">
         <input
           data-testid={testId}
@@ -155,8 +124,6 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
     setLayerName,
     setLayerOpacity,
     setLayerTransform,
-    setLayerBackgroundOpacity,
-    setLayerBackgroundCss,
     clearLayerSource,
     loadImage,
     useColorBackground,
@@ -165,55 +132,41 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
   } = useLayerInspector(layer)
 
   return (
-    <div data-testid="layer-inspector" className="flex flex-col gap-5">
+    <div
+      data-testid="layer-inspector"
+      className="flex flex-col gap-5 divide-y divide-[#252b27]"
+    >
       <div className="flex items-center justify-between gap-2">
-        <div>
+        <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#8d978f]">
             {t('layers')}
           </h2>
-          <div className="mt-1 truncate text-[11px] text-[#d7ddd5]">{layer.name}</div>
+          <div className="truncate text-[11px] text-[#d7ddd5]">{layer.name}</div>
         </div>
         <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#69736b]">
           {`${layer.layout.count} ${layer.layout.count === 1 ? t('panel') : t('panes')}`}
         </span>
       </div>
 
-      <label className="block">
-        <span className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#7f8a81]">
-          {t('layerName')}
-        </span>
-        <input
-          data-testid="layer-name"
-          type="text"
-          value={layer.name}
-          onChange={(event) => setLayerName(layer.id, event.target.value)}
-          className="term-input"
-        />
-      </label>
+      <TextField
+        label={t('layerName')}
+        testId="layer-name"
+        value={layer.name}
+        onChange={(name) => setLayerName(layer.id, name)}
+      />
 
-      <div className="flex flex-col gap-3">
-        <label className="block">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-[11px] text-[#b7c0b7]">{t('opacity')}</span>
-            <span className="font-mono text-[10px] text-[#8d978f]">
-              {Math.round(layer.opacity * 100)}%
-            </span>
-          </div>
-          <input
-            data-testid="layer-opacity"
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={layer.opacity}
-            onChange={(event) => setLayerOpacity(layer.id, Number(event.target.value))}
-            className="term-range w-full"
-          />
-        </label>
-      </div>
-
-      <section className="border-t border-[#252b27] pt-4">
-        <h3 className="mb-3 text-[10px] font-medium uppercase tracking-[0.2em] text-[#8d978f]">
+      <RangeField
+        label={t('opacity')}
+        testId="layer-opacity"
+        value={layer.opacity}
+        min={0}
+        max={1}
+        step={0.01}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(opacity) => setLayerOpacity(layer.id, opacity)}
+      />
+      <section className="flex flex-col gap-3">
+        <h3 className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#8d978f]">
           {t('layerTransform')}
         </h3>
         <div className="grid grid-cols-2 gap-2">
@@ -253,89 +206,109 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
           />
         </div>
       </section>
-
-      <section className="border-t border-[#252b27] pt-4">
-        <h3 className="mb-3 text-[10px] font-medium uppercase tracking-[0.2em] text-[#8d978f]">
+      <section className="flex flex-col gap-3">
+        <h3 className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#8d978f]">
           {t('layerSource')}
         </h3>
 
-        {!layer.source && (
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              data-testid="layer-empty-image"
-              onClick={() => fileRef.current?.click()}
-              className="term-secondary-button"
-            >
-              <ImagePlus size={13} />
-              {t('browse')}
-            </button>
-            <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-3 divide-y divide-[#252b27]">
+          {!layer.source && (
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
-                data-testid="layer-empty-color"
-                onClick={useColorBackground}
+                data-testid="layer-empty-image"
+                onClick={() => fileRef.current?.click()}
                 className="term-secondary-button"
               >
-                <Palette size={13} />
-                {t('solidColor')}
+                <ImagePlus size={13} />
+                {t('browse')}
               </button>
-              <button
-                type="button"
-                data-testid="layer-empty-gradient"
-                onClick={useGradientBackground}
-                className="term-secondary-button"
-              >
-                <Opacity size={13} />
-                {t('gradient')}
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="layer-empty-color"
+                  onClick={useColorBackground}
+                  className="term-secondary-button"
+                >
+                  <Palette size={13} />
+                  {t('solidColor')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="layer-empty-gradient"
+                  onClick={useGradientBackground}
+                  className="term-secondary-button"
+                >
+                  <Opacity size={13} />
+                  {t('gradient')}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {layer.source?.kind === 'image' && (
-          <div className="flex flex-col gap-2">
-            <div className="truncate rounded border border-[#252b27] bg-[#101412] px-2 py-1.5 font-mono text-[10px] text-[#b7c0b7]">
-              {layer.source.name ?? 'imagen'}
-            </div>
-            <div
-              data-testid="layer-source-size"
-              className="font-mono text-[9px] text-[#7f8a81]"
-            >
-              {t('sourceSize')}: {layer.source.width} × {layer.source.height}
-            </div>
-            <button
-              type="button"
-              data-testid="layer-change-image"
-              onClick={() => fileRef.current?.click()}
-              className="term-secondary-button"
-            >
-              <ImagePlus size={13} />
-              {t('changeLayerImage')}
-            </button>
-            <label className="flex cursor-pointer items-center justify-between gap-2">
-              <span className="text-[11px] text-[#b7c0b7]">{t('preserveAspect')}</span>
-              <input
-                data-testid="layer-lock-aspect"
-                type="checkbox"
-                checked={layer.lockAspect}
-                onChange={(event) =>
-                  setLayerTransform(layer.id, {
-                    lockAspect: event.target.checked,
-                  })
-                }
-                className="term-checkbox"
-              />
-            </label>
-            <div className="grid grid-cols-1 gap-2">
+          {layer.source?.kind === 'image' && (
+            <div className="flex flex-col gap-2">
+              <div className="truncate rounded border border-[#252b27] bg-[#101412] px-2 py-1.5 font-mono text-[10px] text-[#b7c0b7]">
+                {layer.source.name ?? 'imagen'}
+              </div>
+              <div
+                data-testid="layer-source-size"
+                className="font-mono text-[9px] text-[#7f8a81]"
+              >
+                {t('sourceSize')}: {layer.source.width} × {layer.source.height}
+              </div>
               <button
                 type="button"
-                data-testid="layer-change-to-background"
-                onClick={useGradientBackground}
+                data-testid="layer-change-image"
+                onClick={() => fileRef.current?.click()}
                 className="term-secondary-button"
               >
-                <Palette size={13} />
-                {t('changeToBackground')}
+                <ImagePlus size={13} />
+                {t('changeLayerImage')}
+              </button>
+              <CheckboxField
+                label={t('preserveAspect')}
+                testId="layer-lock-aspect"
+                checked={layer.lockAspect}
+                onChange={(lockAspect) => setLayerTransform(layer.id, { lockAspect })}
+              />
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  data-testid="layer-change-to-background"
+                  onClick={useGradientBackground}
+                  className="term-secondary-button"
+                >
+                  <Palette size={13} />
+                  {t('changeToBackground')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="layer-clear-source"
+                  onClick={() => clearLayerSource(layer.id)}
+                  className="term-secondary-button"
+                >
+                  {t('clearLayerSource')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {layer.source?.kind === 'background' && (
+            <div className="flex flex-col gap-2">
+              <div className="rounded border border-[#252b27] bg-[#101412] px-2 py-1.5 text-[10px] text-[#b7c0b7]">
+                {layer.source.background?.kind === 'color'
+                  ? t('solidColor')
+                  : t('gradient')}
+              </div>
+              <button
+                type="button"
+                data-testid="layer-change-to-image"
+                onClick={() => fileRef.current?.click()}
+                className="term-secondary-button"
+              >
+                <ImagePlus size={13} />
+                {t('changeToImage')}
               </button>
               <button
                 type="button"
@@ -346,126 +319,9 @@ export function LayerInspector({ layer }: { layer: LayerState }) {
                 {t('clearLayerSource')}
               </button>
             </div>
-          </div>
-        )}
-
-        {layer.source?.kind === 'background' && (
-          <div className="flex flex-col gap-2">
-            <div className="rounded border border-[#252b27] bg-[#101412] px-2 py-1.5 text-[10px] text-[#b7c0b7]">
-              {layer.source.background?.kind === 'color'
-                ? t('solidColor')
-                : t('gradient')}
-            </div>
-            <button
-              type="button"
-              data-testid="layer-change-to-image"
-              onClick={() => fileRef.current?.click()}
-              className="term-secondary-button"
-            >
-              <ImagePlus size={13} />
-              {t('changeToImage')}
-            </button>
-            <button
-              type="button"
-              data-testid="layer-clear-source"
-              onClick={() => clearLayerSource(layer.id)}
-              className="term-secondary-button"
-            >
-              {t('clearLayerSource')}
-            </button>
-          </div>
-        )}
-
-        {layer.source && (
-          <div className="mt-3 flex flex-col gap-2 border-t border-[#252b27] pt-3">
-            <SelectInput
-              label={t('backgroundSize')}
-              testId="layer-background-size"
-              value={layer.backgroundSize}
-              options={[
-                { value: 'cover', label: 'cover' },
-                { value: 'contain', label: 'contain' },
-                { value: 'auto', label: 'auto' },
-              ]}
-              onChange={(value) =>
-                setLayerBackgroundCss(layer.id, {
-                  backgroundSize: value as BackgroundSize,
-                })
-              }
-            />
-            <SelectInput
-              label={t('backgroundRepeat')}
-              testId="layer-background-repeat"
-              value={layer.backgroundRepeat}
-              options={[
-                { value: 'no-repeat', label: 'no-repeat' },
-                { value: 'repeat', label: 'repeat' },
-                { value: 'repeat-x', label: 'repeat-x' },
-                { value: 'repeat-y', label: 'repeat-y' },
-              ]}
-              onChange={(value) =>
-                setLayerBackgroundCss(layer.id, {
-                  backgroundRepeat: value as BackgroundRepeat,
-                })
-              }
-            />
-            <SelectInput
-              label={t('backgroundPosition')}
-              testId="layer-background-position"
-              value={layer.backgroundPosition}
-              options={[
-                { value: 'center', label: 'center' },
-                { value: 'top left', label: 'top left' },
-                { value: 'top center', label: 'top center' },
-                { value: 'top right', label: 'top right' },
-                { value: 'center left', label: 'center left' },
-                { value: 'center right', label: 'center right' },
-                { value: 'bottom left', label: 'bottom left' },
-                { value: 'bottom center', label: 'bottom center' },
-                { value: 'bottom right', label: 'bottom right' },
-              ]}
-              onChange={(backgroundPosition) =>
-                setLayerBackgroundCss(layer.id, { backgroundPosition })
-              }
-            />
-            <label className="block">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-[#b7c0b7]">
-                  {t('backgroundOpacity')}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="font-mono text-[10px] text-[#8d978f]">
-                    {Math.round((layer.backgroundOpacity ?? 1) * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="layer-background-opacity-reset"
-                    onClick={() => setLayerBackgroundOpacity(layer.id, 1)}
-                    aria-label={`Restablecer ${t('backgroundOpacity')}`}
-                    className="flex h-5 w-5 items-center justify-center rounded text-[#7f8a81] hover:bg-[#c8ff4d]/10 hover:text-[#c8ff4d]"
-                  >
-                    <RotateCcw size={11} />
-                  </button>
-                </span>
-              </div>
-              <input
-                data-testid="layer-background-opacity"
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={layer.backgroundOpacity ?? 1}
-                onChange={(event) =>
-                  setLayerBackgroundOpacity(layer.id, Number(event.target.value))
-                }
-                className="term-range w-full"
-              />
-            </label>
-            {layer.source.kind === 'background' && (
-              <BackgroundEditor layerId={layer.id} inline key={layer.id} />
-            )}
-          </div>
-        )}
+          )}
+          <BackgroundEditor layerId={layer.id} inline key={layer.id} />
+        </div>
       </section>
 
       <LayerMaskPanel layerId={layer.id} mask={layer.mask} />

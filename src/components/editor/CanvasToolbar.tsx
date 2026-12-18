@@ -1,5 +1,6 @@
 import { Maximize, Minus, Plus } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
+import { TextField } from '@/components/ui/inspector-fields'
 import { useCanvasToolbar } from '@/components/editor/hooks/useCanvasToolbar'
 
 export function CanvasToolbar() {
@@ -22,17 +23,18 @@ export function CanvasToolbar() {
         >
           <Minus size={13} />
         </button>
-        <input
-          data-testid="zoom-value"
-          type="text"
+        <TextField
+          testId="zoom-value"
+          ariaLabel={t('zoom')}
           inputMode="numeric"
+          align="center"
+          mono
           value={toolbar.zoomText}
           onFocus={toolbar.onFocus}
           onChange={toolbar.onChange}
           onBlur={toolbar.onBlur}
           onKeyDown={toolbar.onKeyDown}
-          aria-label={t('zoom')}
-          className="term-input w-14 px-1.5 py-1 text-center font-mono text-[10px]"
+          className="!w-14 !px-1.5 !py-1 text-[10px]"
         />
         <button
           type="button"

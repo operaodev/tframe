@@ -47,7 +47,7 @@ export function ProjectsPage() {
               to="/"
               className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8d978f] hover:text-[#c8ff4d]"
             >
-              ← TFrame
+              ← TFRAMES
             </Link>
             <h1 className="font-display mt-3 text-[42px] font-medium tracking-[-0.04em]">
               {t('projectsTitle')}

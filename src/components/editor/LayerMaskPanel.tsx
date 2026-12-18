@@ -1,37 +1,14 @@
 /** Controles de la máscara de capa: forma, PNG o degradado from/via/to. */
 import { RotateCcw, Upload } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
-import { NumberField, Section } from '@/components/ui/inspector-fields'
+import {
+  CheckboxField,
+  NumberField,
+  PercentField,
+  Section,
+} from '@/components/ui/inspector-fields'
 import type { LayerMask, LayerMaskMode } from '@/lib/types'
 import { useLayerMaskPanel } from '@/components/editor/hooks/useLayerMaskPanel'
-
-function PercentInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: number
-  onChange: (value: number) => void
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-[10px] text-[#7f8a81]">{label}</span>
-      <input
-        type="number"
-        min={0}
-        max={100}
-        step={1}
-        value={Math.round(value * 100)}
-        onChange={(event) => {
-          const parsed = Number(event.target.value)
-          if (Number.isFinite(parsed)) onChange(parsed / 100)
-        }}
-        className="term-input w-full px-1.5 py-1 text-right font-mono text-[10px]"
-      />
-    </label>
-  )
-}
 
 function buttonClass(active: boolean): string {
   return `flex-1 rounded border px-2 py-1.5 text-[9px] uppercase tracking-[0.08em] transition ${
@@ -61,16 +38,12 @@ export function LayerMaskPanel({ layerId, mask }: { layerId: string; mask: Layer
         </button>
       }
     >
-      <label className="flex items-center justify-between gap-2 text-[11px] text-[#b7c0b7]">
-        <span>{t('maskEnabled')}</span>
-        <input
-          type="checkbox"
-          data-testid="layer-mask-enabled"
-          checked={mask.enabled}
-          onChange={(event) => setLayerMask(layerId, { enabled: event.target.checked })}
-          className="term-checkbox"
-        />
-      </label>
+      <CheckboxField
+        label={t('maskEnabled')}
+        testId="layer-mask-enabled"
+        checked={mask.enabled}
+        onChange={(enabled) => setLayerMask(layerId, { enabled })}
+      />
 
       {mask.enabled && (
         <>
@@ -191,22 +164,22 @@ export function LayerMaskPanel({ layerId, mask }: { layerId: string; mask: Layer
 
           {mask.kind !== 'gradient' && (
             <div className="grid grid-cols-2 gap-2">
-              <PercentInput
+              <PercentField
                 label="X %"
                 value={mask.rect.x}
                 onChange={(x) => setLayerMask(layerId, { rect: { ...mask.rect, x } })}
               />
-              <PercentInput
+              <PercentField
                 label="Y %"
                 value={mask.rect.y}
                 onChange={(y) => setLayerMask(layerId, { rect: { ...mask.rect, y } })}
               />
-              <PercentInput
+              <PercentField
                 label={`${t('width')} %`}
                 value={mask.rect.w}
                 onChange={(w) => setLayerMask(layerId, { rect: { ...mask.rect, w } })}
               />
-              <PercentInput
+              <PercentField
                 label={`${t('height')} %`}
                 value={mask.rect.h}
                 onChange={(h) => setLayerMask(layerId, { rect: { ...mask.rect, h } })}

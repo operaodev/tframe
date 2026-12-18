@@ -1,4 +1,4 @@
-# TFrame
+# TFRAMES
 
 Editor de fotografía que convierte una imagen en un mosaico con efectos independientes por panel, máscaras de capa, animaciones deterministas y exportación a GIF, vídeo WebM, imagen y código HTML/CSS/React.
 
@@ -8,6 +8,7 @@ La app es local: no hay login, backend ni subida de archivos a ningún servidor.
 
 - React 19 + Vite + TypeScript
 - TailwindCSS 4
+- Astryx + StyleX para el sistema de componentes y el tema de la portada
 - Manrope + Space Grotesk + JetBrains Mono (fuentes locales)
 - `@dnd-kit/core` para arrastrar y soltar paneles
 - `d3-delaunay` para generar los fragmentos de vidrio
@@ -31,7 +32,7 @@ pnpm dev
 
 Rutas actuales:
 
-- `/` — presentación de TFrame con demo interactiva, ejemplos y capacidades.
+- `/` — presentación de TFRAMES con demo interactiva, ejemplos y capacidades.
 - `/labs` — nuevo proyecto de laboratorio.
 - `/labs/:projectId` — proyecto existente.
 - `/projects` — gestor local de proyectos y versiones.

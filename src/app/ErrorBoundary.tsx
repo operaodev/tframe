@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('TFrame render error', error, info)
+    console.error('TFRAMES render error', error, info)
   }
 
   render(): ReactNode {
